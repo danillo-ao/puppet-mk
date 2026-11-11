@@ -3,6 +3,7 @@
 #
 #   make dev               run the desktop app with hot reload
 #   make stop              kill a leftover `make dev` (frees port 1420)
+#   make clean             delete build output, node_modules and lock files (next install re-resolves)
 #   make test              Rust tests + frontend type-check/build
 #   make build             bundle for the current OS
 #   make cert              (macOS, once) create the stable self-signed signing identity
@@ -54,10 +55,11 @@ ifeq (release,$(firstword $(MAKECMDGOALS)))
   endif
 endif
 
-.PHONY: install dev stop test sidecar build cert updater-key release guard-os
+.PHONY: install dev stop clean test sidecar build cert updater-key release guard-os
 
+# Frozen when the lockfile exists; after `make clean` this resolves a new one.
 install:
-	pnpm --dir $(DESKTOP) install --frozen-lockfile
+	pnpm --dir $(DESKTOP) install $(if $(wildcard $(DESKTOP)/pnpm-lock.yaml),--frozen-lockfile)
 
 # Tauri bundles puppet-mkd as a sidecar; it must exist as binaries/puppet-mkd-<target-triple>.
 sidecar:
@@ -77,6 +79,10 @@ else
 	@lsof -ti tcp:1420 -sTCP:LISTEN | xargs kill 2>/dev/null || true
 	@pkill -f 'target/debug/puppet-mk' || true
 endif
+
+clean:
+	rm -rf target Cargo.lock $(DESKTOP)/dist $(DESKTOP)/node_modules $(DESKTOP)/pnpm-lock.yaml \
+	  $(DESKTOP)/src-tauri/binaries $(DESKTOP)/src-tauri/gen/schemas
 
 test: install
 	$(MAKE) sidecar DEBUG=1

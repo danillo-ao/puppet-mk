@@ -1,0 +1,26 @@
+# Match pnpm 11 default (Windows build box): never lock packages younger than 1 day.
+minimumReleaseAge: 1440
+# Exact versions locked on 2026-11-11 before the policy existed; safe to drop once older than 1 day.
+minimumReleaseAgeExclude:
+  - '@rolldown/binding-android-arm-eabi@1.2.19'
+  - '@rolldown/binding-android-arm64@1.2.19'
+  - '@rolldown/binding-darwin-arm64@1.2.19'
+  - '@rolldown/binding-darwin-x64@1.2.19'
+  - '@rolldown/binding-freebsd-x64@1.2.19'
+  - '@rolldown/binding-linux-arm-gnueabihf@1.2.19'
+  - '@rolldown/binding-linux-arm64-gnu@1.2.19'
+  - '@rolldown/binding-linux-arm64-musl@1.2.19'
+  - '@rolldown/binding-linux-ppc64-gnu@1.2.19'
+  - '@rolldown/binding-linux-s390x-gnu@1.2.19'
+  - '@rolldown/binding-linux-x64-gnu@1.2.19'
+  - '@rolldown/binding-linux-x64-musl@1.2.19'
+  - '@rolldown/binding-openharmony-arm64@1.2.19'
+  - '@rolldown/binding-wasm32-wasi@1.2.19'
+  - '@rolldown/binding-win32-arm64-msvc@1.2.19'
+  - '@rolldown/binding-win32-x64-msvc@1.2.19'
+  - 'brace-expansion@5.0.13'
+  - 'caniuse-lite@1.0.30001826'
+  - 'electron-to-chromium@1.5.481'
+  - 'lucide-react@1.72.0'
+  - 'rolldown@1.2.19'
+  - 'vite@8.3.8'
