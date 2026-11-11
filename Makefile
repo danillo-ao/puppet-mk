@@ -33,18 +33,18 @@ else
 endif
 TRIPLE  = $(shell rustc --print host-tuple)
 ifeq ($(UNAME),Darwin)
-  OS := macos
+  PLATFORM := macos
   BUNDLES := app,dmg
   ARTIFACTS = target/release/bundle/dmg/*.dmg
   UPDATE_BUNDLE = target/release/bundle/macos/*.app.tar.gz
 else ifeq ($(UNAME),Windows)
-  OS := windows
+  PLATFORM := windows
   BUNDLES := nsis
   ARTIFACTS = target/release/bundle/nsis/*.exe
   UPDATE_BUNDLE = target/release/bundle/nsis/*_$(VERSION)_*-setup.exe
   EXE := .exe
 else
-  OS := linux
+  PLATFORM := linux
 endif
 
 # `make release 1.2.3`: take the version from the second goal and keep make from building it.
@@ -73,7 +73,7 @@ dev: install
 
 # Kill a leftover `make dev`: the Vite server on 1420 and the debug app + sidecar (never the installed app).
 stop:
-ifeq ($(OS),windows)
+ifeq ($(PLATFORM),windows)
 	powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 1420 -State Listen -EA 0 | ForEach-Object { Stop-Process -Id $$_.OwningProcess -Force }; Get-Process puppet-mk,puppet-mkd -EA 0 | ? Path -like '*\target\debug\*' | Stop-Process -Force"
 else
 	@lsof -ti tcp:1420 -sTCP:LISTEN | xargs kill 2>/dev/null || true
@@ -90,13 +90,13 @@ test: install
 	pnpm --dir $(DESKTOP) build
 
 guard-os:
-	@if [ "$(OS)" = linux ]; then echo "Linux builds are deferred for now." >&2; exit 1; fi
+	@if [ "$(PLATFORM)" = linux ]; then echo "Linux builds are deferred for now." >&2; exit 1; fi
 
 # VERSION_OVERRIDE lets `release` stamp the version without editing tracked files.
 build: guard-os install sidecar
 	@[ -f "$(UPDATER_KEY)" ] || \
 	  { echo "Updater key $(UPDATER_KEY) not found. Run 'make updater-key' once, or copy it from the other build machine." >&2; exit 1; }
-ifeq ($(OS),macos)
+ifeq ($(PLATFORM),macos)
 	@security find-identity -v -p codesigning | grep -q "$(SIGNING_ID)" || \
 	  { echo "Signing identity '$(SIGNING_ID)' not found. Run 'make cert' once." >&2; exit 1; }
 	$(SIGN_UPDATES) APPLE_SIGNING_IDENTITY="$(SIGNING_ID)" pnpm --dir $(DESKTOP) tauri build --bundles $(BUNDLES) \
@@ -109,7 +109,7 @@ endif
 # macOS ties Accessibility permission to the signing identity. Every build must use the same
 # one, so create it once and back up $(SIGNING_DIR)/identity.p12 (needed on a new Mac).
 cert:
-	@[ "$(OS)" = macos ] || { echo "cert is macOS only" >&2; exit 1; }
+	@[ "$(PLATFORM)" = macos ] || { echo "cert is macOS only" >&2; exit 1; }
 	@if security find-identity -v -p codesigning | grep -q "$(SIGNING_ID)"; then \
 	  echo "'$(SIGNING_ID)' already in the keychain."; exit 0; fi; \
 	mkdir -p "$(SIGNING_DIR)" && chmod 700 "$(SIGNING_DIR)" && cd "$(SIGNING_DIR)" && \
