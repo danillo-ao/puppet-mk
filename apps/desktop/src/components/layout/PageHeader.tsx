@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 // Shared page frame so every section keeps the same rhythm and measure.
 export function Page({ title, lead, children }: { title: string; lead: string; children?: ReactNode }) {
@@ -16,5 +17,14 @@ export function EmptyState({ children }: { children: ReactNode }) {
     <p className="rounded-lg border border-dashed px-5 py-10 text-center text-sm text-muted-foreground">
       {children}
     </p>
+  );
+}
+
+/** Small mono label that splits a page into sections. */
+export function SectionLabel({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <h2 className={cn("mt-8 mb-1 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase", className)}>
+      {children}
+    </h2>
   );
 }

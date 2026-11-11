@@ -1,12 +1,119 @@
 {
-  "role": { "master": "Mestre", "puppet": "Fantoche", "thisMachine": "Esta máquina" },
-  "nav": { "clients": "Clientes", "displays": "Telas", "network": "Rede", "settings": "Configurações", "about": "Sobre" },
-  "pages": {
-    "clients": { "title": "Clientes", "lead": "Todos os Puppet MK na sua rede. Laranja marca a máquina que está com o seu cursor.", "empty": "Nenhum outro cliente encontrado ainda. Abra o Puppet MK em outro computador desta rede." },
-    "displays": { "title": "Telas", "lead": "Organize as telas do jeito que elas estão na sua mesa.", "empty": "Suas telas aparecem aqui assim que um segundo cliente se conectar." },
-    "network": { "title": "Rede", "lead": "Escolha quais interfaces de rede o Puppet MK usa.", "empty": "O filtro de interfaces chega com a funcionalidade de rede." },
-    "settings": { "title": "Configurações", "lead": "Como o Puppet MK se comporta nesta máquina.", "mode": "Modo", "modeHint": "O mestre é onde o teclado e o mouse estão conectados. Só um mestre por rede; você pode mudar isso a qualquer momento." },
-    "about": { "title": "Sobre", "lead": "Versão e atualizações.", "version": "Versão {{version}}" }
+  "role": {
+    "master": "Mestre",
+    "puppet": "Fantoche",
+    "thisMachine": "Esta máquina"
   },
-  "errors": { "backend": "Não foi possível falar com o backend do Puppet MK: {{message}}" }
+  "nav": {
+    "clients": "Clientes",
+    "displays": "Telas",
+    "network": "Rede",
+    "settings": "Configurações",
+    "about": "Sobre"
+  },
+  "pages": {
+    "clients": {
+      "title": "Clientes",
+      "lead": "Todos os Puppet MK na sua rede. Laranja marca a máquina que está com o seu cursor.",
+      "empty": "Nenhum fantoche ainda. Use Adicionar fantoche para escolher um encontrado na rede ou digitar o endereço.",
+      "puppetLead": "Estas configurações valem para esta máquina enquanto o mestre a controla."
+    },
+    "displays": {
+      "title": "Telas",
+      "lead": "Organize as telas do jeito que elas estão na sua mesa.",
+      "empty": "Suas telas aparecem aqui assim que um segundo cliente se conectar."
+    },
+    "network": {
+      "title": "Rede",
+      "lead": "Escolha qual interface de rede o Puppet MK usa para encontrar e falar com os outros clientes.",
+      "interface": "Interface de rede",
+      "interfaceHint": "Fixe o Puppet MK em uma interface e ele só funciona enquanto esta máquina estiver conectada por ela.",
+      "all": "Todas as interfaces",
+      "allHint": "Padrão. Qualquer dispositivo em qualquer uma das suas redes vê este cliente.",
+      "missing": "Desconectada. O Puppet MK fica offline até esta interface voltar.",
+      "none": "Nenhuma interface de rede conectada encontrada.",
+      "refresh": "Atualizar"
+    },
+    "settings": {
+      "title": "Configurações",
+      "lead": "Como o Puppet MK se comporta nesta máquina.",
+      "mode": "Modo",
+      "modeHint": "O mestre é onde o teclado e o mouse estão conectados. Só um mestre por rede; você pode mudar isso a qualquer momento."
+    },
+    "about": {
+      "title": "Sobre",
+      "lead": "Versão e atualizações.",
+      "version": "Versão {{version}}"
+    }
+  },
+  "errors": {
+    "backend": "Não foi possível falar com o backend do Puppet MK: {{message}}"
+  },
+  "init": {
+    "eyebrow": "Primeira execução",
+    "title": "Como este computador será usado?",
+    "lead": "Todo computador com o Puppet MK é o mestre, com o teclado e o mouse conectados, ou um fantoche controlado por ele. Só um mestre por rede.",
+    "master": "O teclado e o mouse estão conectados neste computador. Ele controla os outros.",
+    "puppet": "Este computador é controlado pelo teclado e mouse do mestre.",
+    "status": {
+      "scanning": "Procurando um mestre na rede…",
+      "free": "Disponível: nenhum mestre nesta rede",
+      "taken": "Indisponível: {{name}} já é o mestre",
+      "puppet": "Disponível",
+      "saving": "Salvando…"
+    },
+    "changeLater": "Você pode mudar isso a qualquer momento em Configurações.",
+    "rescan": "Verificar de novo"
+  },
+  "clientSettings": {
+    "title": "Esta máquina",
+    "macos": "macOS",
+    "sync_caps_lock": "Sincronizar Caps Lock",
+    "sync_caps_lockHint": "O Caps Lock segue o mestre, então o texto sai igual em todas as telas.",
+    "sync_clipboard": "Sincronizar área de transferência",
+    "sync_clipboardHint": "Copie em um computador e cole em outro.",
+    "file_transfer": "Copiar e colar arquivos",
+    "file_transferHint": "Arquivos e imagens vão junto com a área de transferência, até {{max}} MB por vez.",
+    "limit": "Limite de tamanho de arquivo em MB",
+    "discoverable": "Visível na rede",
+    "discoverableHint": "Outros clientes encontram esta máquina automaticamente. Desative para só permitir adicioná-la pelo endereço.",
+    "iohid": "Simulação de entrada IOHID",
+    "iohidHint": "Injeta a entrada no nível HID. Funciona em mais apps e na tela bloqueada; desative só se teclas ou cliques falharem.",
+    "modifierHint": "O que cada modificador do teclado do mestre faz aqui. Em um teclado de PC, a tecla Windows é o Command.",
+    "modifier": {
+      "command": "Command (⌘) / tecla Windows",
+      "control": "Control (⌃)",
+      "option": "Option (⌥) / Alt",
+      "shift": "Shift (⇧)"
+    },
+    "actsAs": {
+      "command": "Command",
+      "control": "Control",
+      "option": "Option",
+      "shift": "Shift"
+    }
+  },
+  "puppets": {
+    "title": "Fantoches",
+    "add": "Adicionar fantoche",
+    "found": "Encontrados nesta rede",
+    "scanning": "Procurando fantoches…",
+    "noneFound": "Nenhum fantoche novo encontrado. O Puppet MK está aberto no outro computador, no modo Fantoche?",
+    "addThis": "Adicionar",
+    "manual": "Adicionar pelo endereço",
+    "manualHint": "Não está na lista? Digite o endereço IP ou o nome do computador do fantoche.",
+    "probing": "Verificando…",
+    "notFound": "Nenhum Puppet MK respondeu em {{address}}. Confira se ele está rodando e se um firewall não está bloqueando.",
+    "online": "Online",
+    "offline": "Não visto",
+    "checking": "Verificando…",
+    "restart": "Reiniciar",
+    "restartSent": "Reinício enviado para {{name}}. Ele volta em alguns segundos.",
+    "remove": "Remover {{name}}"
+  },
+  "os": {
+    "macos": "macOS",
+    "windows": "Windows",
+    "linux": "Linux"
+  }
 }

@@ -3,14 +3,28 @@
 
 pub mod client;
 pub mod display;
+pub mod network;
 pub mod settings;
 
 pub use client::{Client, ClientId, Mode, Os};
 pub use display::{Display, DisplayId, Edge, Layout, Point, Profile, Rect};
-pub use settings::{ClientSettings, GeneralSettings, MacosSettings, NetworkSettings, Settings};
+pub use network::{NetworkInterface, Peer, allowed_interfaces};
+pub use settings::{
+    ClientSettings, GeneralSettings, MAX_FILE_TRANSFER_MB, MacosSettings, Modifier, ModifierMap, NetworkSettings, Settings,
+};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DomainError {
-    #[error("only one master is allowed on the LAN (already: {0})")]
-    MasterAlreadyDefined(ClientId),
+    /// Carries the existing master's machine name, for the error shown to the user.
+    #[error("only one master is allowed on the LAN; {0} is already the master")]
+    MasterAlreadyDefined(String),
+    #[error("the file transfer limit must be between 1 and {0} MB")]
+    FileTransferLimit(u32),
+    #[error("only the master manages puppets")]
+    NotMaster,
+    /// Carries the machine name, for the error shown to the user.
+    #[error("{0} is not a puppet")]
+    NotAPuppet(String),
+    #[error("that puppet is not in the list")]
+    UnknownPuppet,
 }

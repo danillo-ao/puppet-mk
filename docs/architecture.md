@@ -29,9 +29,9 @@ crates/
                    edge crossing, resolution mapping), settings.rs (Settings aggregate)
   application/     Use cases + ports (traits). Depends only on domain.
                    ports.rs (SettingsRepository, Discovery, InputCapture, InputInjector)
-                   use_cases.rs (set_mode)
+                   use_cases.rs (set_mode, discover_peers)
   infrastructure/  Adapters implementing the ports.
-                   persistence/ (TOML), network/ (UDP discovery)
+                   persistence/ (TOML), network/ (UDP discovery, interface listing)
                    input/{macos,windows,linux}.rs land with the input feature
 apps/
   daemon/          puppet-mkd: composition root for the background service
@@ -56,9 +56,10 @@ Mach-O imports and strings of the arm64 slice. (Hopper decompilation was not ava
 | Caps Lock | `IOHIDSetModifierLockState` (`SyncLockKeys`) | `InputEvent::CapsLock`, `sync_caps_lock` |
 | Keyboard layout | TIS input sources (`SyncKbdLayout`) | later |
 | Modifiers | `CustomKeyMap`, `SendFlagsAsKeyEvent` | `ModifierMap`; keys travel as USB HID usages |
+| First launch | `FirstStart`/`ShowFirstStart` flags; no roles (any machine can control) | `Settings.initialized`; first-run mode picker, master disabled when the LAN already has one |
 | Discovery | UDP 1046 broadcast, `AllowBroadcast`, `getifaddrs` | UDP beacon, default port 47820 |
 | Data | TCP 6555, optional TLS (`DoEncrypt`), password | QUIC on 47821, always encrypted |
-| Interface filter | `AdapterIp` | `NetworkSettings.interface` |
+| Interface filter | `adaptersCombo` → `adapterIp`; UDP server bound to the chosen adapter | `NetworkSettings.interface` (name, survives DHCP changes); subnet broadcast per allowed interface, beacons from other subnets dropped (spec 2) |
 | Lock screen | LaunchAgent with `LimitLoadToSessionType=LoginWindow` running `ShareMouse -agent YES` + an Authorization plugin | daemon installed as LoginWindow agent (macOS), service (Windows), systemd (Linux) |
 | Layout | monitors keyed by vendor/model/serial; "sublayouts" per monitor configuration; `AutoFixLayout` | `DisplayId`, `Layout`, `Profile` |
 | Switch rules | `CanSwitchCorners`, `CanSwitchFullScreen`, `NoSwitchApps`, `DoubleForceSwitch` | prevent-switch settings (spec 5) |

@@ -3,7 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Client, ClientId, Layout, Mode, Os, Profile};
+use crate::{Client, ClientId, DomainError, Layout, Mode, Os, Peer, Profile};
+
+/// Spec 3: files and images up to 200 MB. Also the default.
+pub const MAX_FILE_TRANSFER_MB: u32 = 200;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -20,6 +23,34 @@ pub struct Settings {
     pub general: GeneralSettings,
     pub layout: Layout,
     pub profiles: Vec<Profile>,
+    /// Master only: the puppets it manages, with their last known address (spec 3 §3).
+    pub puppets: Vec<Peer>,
+}
+
+impl Settings {
+    /// Adds or refreshes (same id: new name/address) a managed puppet.
+    pub fn add_puppet(&mut self, peer: Peer) -> Result<(), DomainError> {
+        self.ensure_master()?;
+        if peer.client.mode != Mode::Puppet || peer.client.id == self.client.id {
+            return Err(DomainError::NotAPuppet(peer.client.name));
+        }
+        self.puppets.retain(|p| p.client.id != peer.client.id);
+        self.puppets.push(peer);
+        Ok(())
+    }
+
+    pub fn remove_puppet(&mut self, id: &ClientId) {
+        self.puppets.retain(|p| &p.client.id != id);
+    }
+
+    pub fn managed_puppet(&self, id: &ClientId) -> Result<&Peer, DomainError> {
+        self.ensure_master()?;
+        self.puppets.iter().find(|p| &p.client.id == id).ok_or(DomainError::UnknownPuppet)
+    }
+
+    fn ensure_master(&self) -> Result<(), DomainError> {
+        if self.client.mode == Mode::Master { Ok(()) } else { Err(DomainError::NotMaster) }
+    }
 }
 
 /// How this machine behaves when it is controlled (spec 3).
@@ -98,6 +129,7 @@ impl Default for Settings {
             general: GeneralSettings::default(),
             layout: Layout::default(),
             profiles: Vec::new(),
+            puppets: Vec::new(),
         }
     }
 }
@@ -108,8 +140,18 @@ impl Default for ClientSettings {
             sync_caps_lock: true,
             sync_clipboard: true,
             file_transfer: true,
-            file_transfer_limit_mb: 200,
+            file_transfer_limit_mb: MAX_FILE_TRANSFER_MB,
             discoverable: true,
+        }
+    }
+}
+
+impl ClientSettings {
+    pub fn validate(&self) -> Result<(), DomainError> {
+        if (1..=MAX_FILE_TRANSFER_MB).contains(&self.file_transfer_limit_mb) {
+            Ok(())
+        } else {
+            Err(DomainError::FileTransferLimit(MAX_FILE_TRANSFER_MB))
         }
     }
 }
@@ -148,5 +190,41 @@ impl Default for GeneralSettings {
             panic_count: 2,
             check_updates: true,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_transfer_limit_bounds() {
+        let ok = |mb| ClientSettings { file_transfer_limit_mb: mb, ..Default::default() }.validate().is_ok();
+        assert!(ok(1) && ok(MAX_FILE_TRANSFER_MB));
+        assert!(!ok(0) && !ok(MAX_FILE_TRANSFER_MB + 1));
+    }
+
+    #[test]
+    fn master_manages_puppets() {
+        let peer = |id: &str, mode| Peer {
+            client: Client { id: ClientId(id.into()), name: id.into(), os: Os::Linux, mode },
+            address: [10, 0, 0, 2].into(),
+        };
+        let mut s = Settings::default();
+        s.client.id = ClientId("me".into());
+        assert_eq!(s.add_puppet(peer("p", Mode::Puppet)), Err(DomainError::NotMaster));
+
+        s.client.mode = Mode::Master;
+        assert!(s.add_puppet(peer("m2", Mode::Master)).is_err());
+        assert!(s.add_puppet(peer("me", Mode::Puppet)).is_err());
+        s.add_puppet(peer("p", Mode::Puppet)).unwrap();
+        let mut moved = peer("p", Mode::Puppet);
+        moved.address = [10, 0, 0, 9].into();
+        s.add_puppet(moved.clone()).unwrap();
+        assert_eq!(s.puppets, vec![moved]);
+
+        assert!(s.managed_puppet(&ClientId("p".into())).is_ok());
+        s.remove_puppet(&ClientId("p".into()));
+        assert_eq!(s.managed_puppet(&ClientId("p".into())), Err(DomainError::UnknownPuppet));
     }
 }

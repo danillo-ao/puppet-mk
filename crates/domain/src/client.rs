@@ -60,9 +60,15 @@ pub fn ensure_can_become_master<'a>(
         .into_iter()
         .find(|c| c.mode == Mode::Master && &c.id != candidate)
     {
-        Some(other) => Err(DomainError::MasterAlreadyDefined(other.id.clone())),
+        Some(other) => Err(DomainError::MasterAlreadyDefined(other.name.clone())),
         None => Ok(()),
     }
+}
+
+/// Only a master may command a puppet (spec 3 §3.1: restart).
+// shortcut: trusts the mode the sender announces; add pairing keys once sessions exist.
+pub fn accepts_command_from(me: &Client, sender: &Client) -> bool {
+    me.mode == Mode::Puppet && sender.mode == Mode::Master && sender.id != me.id
 }
 
 #[cfg(test)]
@@ -79,8 +85,16 @@ mod tests {
         assert!(ensure_can_become_master(&ClientId("a".into()), &lan).is_ok());
         assert_eq!(
             ensure_can_become_master(&ClientId("b".into()), &lan),
-            Err(DomainError::MasterAlreadyDefined(ClientId("a".into())))
+            Err(DomainError::MasterAlreadyDefined("a".into()))
         );
         assert!(ensure_can_become_master(&ClientId("b".into()), &lan[1..]).is_ok());
+    }
+
+    #[test]
+    fn only_a_puppet_obeys_and_only_the_master() {
+        let (m, p) = (client("m", Mode::Master), client("p", Mode::Puppet));
+        assert!(accepts_command_from(&p, &m));
+        assert!(!accepts_command_from(&p, &client("q", Mode::Puppet)));
+        assert!(!accepts_command_from(&m, &m));
     }
 }

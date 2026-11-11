@@ -12,3 +12,9 @@ serde_json.workspace = true
 toml.workspace = true
 dirs.workspace = true
 gethostname.workspace = true
+socket2.workspace = true
+if-addrs.workspace = true
+
+# Localized interface names ("Wi-Fi") for the network filter.
+[target.'cfg(target_os = "macos")'.dependencies]
+system-configuration.workspace = true

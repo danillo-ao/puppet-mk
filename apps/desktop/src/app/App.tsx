@@ -10,6 +10,7 @@ import { DisplaysPage } from "@/features/displays/DisplaysPage";
 import { NetworkPage } from "@/features/network/NetworkPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { AboutPage } from "@/features/about/AboutPage";
+import { InitializationPage } from "@/features/initialization/InitializationPage";
 
 const sections = [
   { id: "clients", icon: Users, Page: ClientsPage },
@@ -19,14 +20,20 @@ const sections = [
   { id: "about", icon: Info, Page: AboutPage },
 ] as const;
 
-export type SectionProps = { settings: Settings | null; onModeChange: (mode: Mode) => void };
+export type SectionProps = {
+  settings: Settings | null;
+  onModeChange: (mode: Mode) => Promise<void>;
+  onSettingsChange: (settings: Settings) => void;
+};
 
 export function App() {
   const { t } = useTranslation();
   const [active, setActive] = useState<(typeof sections)[number]["id"]>("clients");
   const [settings, setSettings] = useState<Settings | null>(null);
 
-  const fail = (e: unknown) => toast.error(t("errors.backend", { message: String(e) }));
+  const fail = (e: unknown) => {
+    toast.error(t("errors.backend", { message: String(e) }));
+  };
 
   useEffect(() => {
     backend.getSettings().then(setSettings, fail);
@@ -40,6 +47,15 @@ export function App() {
 
   const onModeChange = (next: Mode) => backend.setMode(next).then(setSettings, fail);
   const { Page } = sections.find((s) => s.id === active)!;
+
+  if (settings && !settings.initialized) {
+    return (
+      <>
+        <InitializationPage onChoose={onModeChange} />
+        <Toaster position="bottom-right" />
+      </>
+    );
+  }
 
   return (
     <>
@@ -71,7 +87,7 @@ export function App() {
         </nav>
       </aside>
       <main className="overflow-y-auto px-11 py-8">
-        <Page settings={settings} onModeChange={onModeChange} />
+        <Page settings={settings} onModeChange={onModeChange} onSettingsChange={setSettings} />
       </main>
     </div>
     <Toaster position="bottom-right" />

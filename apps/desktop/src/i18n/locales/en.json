@@ -1,12 +1,119 @@
 {
-  "role": { "master": "Master", "puppet": "Puppet", "thisMachine": "This machine" },
-  "nav": { "clients": "Clients", "displays": "Displays", "network": "Network", "settings": "Settings", "about": "About" },
-  "pages": {
-    "clients": { "title": "Clients", "lead": "Every Puppet MK on your network. Orange marks the machine that has your cursor.", "empty": "No other clients found yet. Open Puppet MK on another computer on this network." },
-    "displays": { "title": "Displays", "lead": "Arrange the screens the way they sit on your desk.", "empty": "Your screens appear here once a second client connects." },
-    "network": { "title": "Network", "lead": "Choose which network interfaces Puppet MK uses.", "empty": "Interface filtering arrives with the network feature." },
-    "settings": { "title": "Settings", "lead": "How Puppet MK behaves on this machine.", "mode": "Mode", "modeHint": "The master has the keyboard and mouse plugged in. Only one master per network; you can change this any time." },
-    "about": { "title": "About", "lead": "Version and updates.", "version": "Version {{version}}" }
+  "role": {
+    "master": "Master",
+    "puppet": "Puppet",
+    "thisMachine": "This machine"
   },
-  "errors": { "backend": "Couldn't reach the Puppet MK backend: {{message}}" }
+  "nav": {
+    "clients": "Clients",
+    "displays": "Displays",
+    "network": "Network",
+    "settings": "Settings",
+    "about": "About"
+  },
+  "pages": {
+    "clients": {
+      "title": "Clients",
+      "lead": "Every Puppet MK on your network. Orange marks the machine that has your cursor.",
+      "empty": "No puppets yet. Use Add puppet to pick one found on the network or enter its address.",
+      "puppetLead": "These settings apply to this machine while the master controls it."
+    },
+    "displays": {
+      "title": "Displays",
+      "lead": "Arrange the screens the way they sit on your desk.",
+      "empty": "Your screens appear here once a second client connects."
+    },
+    "network": {
+      "title": "Network",
+      "lead": "Choose which network interface Puppet MK uses to find and talk to other clients.",
+      "interface": "Network interface",
+      "interfaceHint": "Pin Puppet MK to one interface and it only works while this machine is connected through it.",
+      "all": "All interfaces",
+      "allHint": "Default. Every device on any of your networks can see this client.",
+      "missing": "Not connected. Puppet MK stays offline until this interface is back.",
+      "none": "No connected network interfaces found.",
+      "refresh": "Refresh"
+    },
+    "settings": {
+      "title": "Settings",
+      "lead": "How Puppet MK behaves on this machine.",
+      "mode": "Mode",
+      "modeHint": "The master has the keyboard and mouse plugged in. Only one master per network; you can change this any time."
+    },
+    "about": {
+      "title": "About",
+      "lead": "Version and updates.",
+      "version": "Version {{version}}"
+    }
+  },
+  "errors": {
+    "backend": "Couldn't reach the Puppet MK backend: {{message}}"
+  },
+  "init": {
+    "eyebrow": "First launch",
+    "title": "How will this computer be used?",
+    "lead": "Every computer running Puppet MK is either the master, with the keyboard and mouse plugged in, or a puppet it controls. Only one master per network.",
+    "master": "The keyboard and mouse are plugged into this computer. It controls the others.",
+    "puppet": "This computer is controlled by the master's keyboard and mouse.",
+    "status": {
+      "scanning": "Checking the network for a master…",
+      "free": "Available: no master on this network",
+      "taken": "Unavailable: {{name}} is already the master",
+      "puppet": "Available",
+      "saving": "Saving…"
+    },
+    "changeLater": "You can change this any time in Settings.",
+    "rescan": "Check again"
+  },
+  "clientSettings": {
+    "title": "This machine",
+    "macos": "macOS",
+    "sync_caps_lock": "Sync Caps Lock",
+    "sync_caps_lockHint": "Caps Lock follows the master, so typing comes out the same on every screen.",
+    "sync_clipboard": "Sync clipboard",
+    "sync_clipboardHint": "Copy on one computer, paste on another.",
+    "file_transfer": "Copy and paste files",
+    "file_transferHint": "Files and images travel with the clipboard, up to {{max}} MB at a time.",
+    "limit": "File size limit in MB",
+    "discoverable": "Visible on the network",
+    "discoverableHint": "Other clients find this machine automatically. Turn off to only allow adding it by address.",
+    "iohid": "IOHID input simulation",
+    "iohidHint": "Inject input at the HID level. Works in more apps and on the lock screen; turn off only if keys or clicks misbehave.",
+    "modifierHint": "What each modifier from the master's keyboard does here. On a PC keyboard, the Windows key is Command.",
+    "modifier": {
+      "command": "Command (⌘) / Windows key",
+      "control": "Control (⌃)",
+      "option": "Option (⌥) / Alt",
+      "shift": "Shift (⇧)"
+    },
+    "actsAs": {
+      "command": "Command",
+      "control": "Control",
+      "option": "Option",
+      "shift": "Shift"
+    }
+  },
+  "puppets": {
+    "title": "Puppets",
+    "add": "Add puppet",
+    "found": "Found on this network",
+    "scanning": "Looking for puppets…",
+    "noneFound": "No new puppets found. Is Puppet MK open on the other computer, in Puppet mode?",
+    "addThis": "Add",
+    "manual": "Add by address",
+    "manualHint": "Not in the list? Enter the puppet's IP address or computer name.",
+    "probing": "Checking…",
+    "notFound": "No Puppet MK answered at {{address}}. Check that it is running and that a firewall is not blocking it.",
+    "online": "Online",
+    "offline": "Not seen",
+    "checking": "Checking…",
+    "restart": "Restart",
+    "restartSent": "Restart sent to {{name}}. It comes back in a few seconds.",
+    "remove": "Remove {{name}}"
+  },
+  "os": {
+    "macos": "macOS",
+    "windows": "Windows",
+    "linux": "Linux"
+  }
 }
