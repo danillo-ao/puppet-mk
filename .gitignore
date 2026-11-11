@@ -1,3 +1,7 @@
 .claude/
 specs/
 .impeccable
+
+# Rust workspace build output
+/target/
+.DS_Store

@@ -1,0 +1,20 @@
+import type { ReactNode } from "react";
+
+// Shared page frame so every section keeps the same rhythm and measure.
+export function Page({ title, lead, children }: { title: string; lead: string; children?: ReactNode }) {
+  return (
+    <section className="max-w-[980px]">
+      <h1 className="text-[26px] leading-tight font-bold text-balance">{title}</h1>
+      <p className="mt-1 mb-7 max-w-[68ch] text-muted-foreground">{lead}</p>
+      {children}
+    </section>
+  );
+}
+
+export function EmptyState({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-lg border border-dashed px-5 py-10 text-center text-sm text-muted-foreground">
+      {children}
+    </p>
+  );
+}

@@ -1,0 +1,12 @@
+{
+  "role": { "master": "Mestre", "puppet": "Fantoche", "thisMachine": "Esta máquina" },
+  "nav": { "clients": "Clientes", "displays": "Telas", "network": "Rede", "settings": "Configurações", "about": "Sobre" },
+  "pages": {
+    "clients": { "title": "Clientes", "lead": "Todos os Puppet MK na sua rede. Laranja marca a máquina que está com o seu cursor.", "empty": "Nenhum outro cliente encontrado ainda. Abra o Puppet MK em outro computador desta rede." },
+    "displays": { "title": "Telas", "lead": "Organize as telas do jeito que elas estão na sua mesa.", "empty": "Suas telas aparecem aqui assim que um segundo cliente se conectar." },
+    "network": { "title": "Rede", "lead": "Escolha quais interfaces de rede o Puppet MK usa.", "empty": "O filtro de interfaces chega com a funcionalidade de rede." },
+    "settings": { "title": "Configurações", "lead": "Como o Puppet MK se comporta nesta máquina.", "mode": "Modo", "modeHint": "O mestre é onde o teclado e o mouse estão conectados. Só um mestre por rede; você pode mudar isso a qualquer momento." },
+    "about": { "title": "Sobre", "lead": "Versão e atualizações.", "version": "Versão {{version}}" }
+  },
+  "errors": { "backend": "Não foi possível falar com o backend do Puppet MK: {{message}}" }
+}

@@ -1,0 +1,86 @@
+use serde::{Deserialize, Serialize};
+
+use crate::DomainError;
+
+/// Stable per-install identifier, generated once and persisted with the settings.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ClientId(pub String);
+
+impl std::fmt::Display for ClientId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// `Master` owns the physical keyboard and mouse; `Puppet` is controlled by it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    Master,
+    #[default]
+    Puppet,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Os {
+    Macos,
+    Windows,
+    Linux,
+}
+
+impl Os {
+    pub const fn current() -> Self {
+        if cfg!(target_os = "macos") {
+            Os::Macos
+        } else if cfg!(target_os = "windows") {
+            Os::Windows
+        } else {
+            Os::Linux
+        }
+    }
+}
+
+/// One Puppet MK instance on the LAN.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Client {
+    pub id: ClientId,
+    pub name: String,
+    pub os: Os,
+    pub mode: Mode,
+}
+
+/// Invariant: at most one master on the LAN. Returns the error naming the existing master
+/// if `candidate` would become a second one.
+pub fn ensure_can_become_master<'a>(
+    candidate: &ClientId,
+    known: impl IntoIterator<Item = &'a Client>,
+) -> Result<(), DomainError> {
+    match known
+        .into_iter()
+        .find(|c| c.mode == Mode::Master && &c.id != candidate)
+    {
+        Some(other) => Err(DomainError::MasterAlreadyDefined(other.id.clone())),
+        None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn client(id: &str, mode: Mode) -> Client {
+        Client { id: ClientId(id.into()), name: id.into(), os: Os::Macos, mode }
+    }
+
+    #[test]
+    fn single_master_rule() {
+        let lan = [client("a", Mode::Master), client("b", Mode::Puppet)];
+        assert!(ensure_can_become_master(&ClientId("a".into()), &lan).is_ok());
+        assert_eq!(
+            ensure_can_become_master(&ClientId("b".into()), &lan),
+            Err(DomainError::MasterAlreadyDefined(ClientId("a".into())))
+        );
+        assert!(ensure_can_become_master(&ClientId("b".into()), &lan[1..]).is_ok());
+    }
+}

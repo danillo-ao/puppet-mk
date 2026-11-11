@@ -1,0 +1,108 @@
+# Puppet MK build & release. Builds run on the machine of the target OS (CLAUDE.md §4):
+# macOS on a Mac, Windows on a Windows box (Git Bash + make). Linux builds are deferred.
+#
+#   make dev               run the desktop app with hot reload
+#   make test              Rust tests + frontend type-check/build
+#   make build             bundle for the current OS
+#   make cert              (macOS, once) create the stable self-signed signing identity
+#   make release X.Y.Z     tag, build and publish to $(RELEASE_REPO)
+
+SHELL        := bash
+.SHELLFLAGS  := -euo pipefail -c
+REPO         := danillo-ao/puppet-mk
+RELEASE_REPO := danillo-ao/puppet-mk-releases
+DESKTOP      := apps/desktop
+SIGNING_ID   ?= Puppet MK Self-Signed
+SIGNING_DIR  := $(HOME)/.puppet-mk-signing
+
+UNAME  := $(shell uname -s)
+TRIPLE  = $(shell rustc --print host-tuple)
+ifeq ($(UNAME),Darwin)
+  OS := macos
+  BUNDLES := app,dmg
+  ARTIFACTS = target/release/bundle/dmg/*.dmg
+else ifneq (,$(findstring MINGW,$(UNAME))$(findstring MSYS,$(UNAME)))
+  OS := windows
+  BUNDLES := nsis
+  ARTIFACTS = target/release/bundle/nsis/*.exe
+  EXE := .exe
+else
+  OS := linux
+endif
+
+# `make release 1.2.3`: take the version from the second goal and keep make from building it.
+ifeq (release,$(firstword $(MAKECMDGOALS)))
+  VERSION := $(word 2,$(MAKECMDGOALS))
+  ifneq ($(VERSION),)
+    $(eval $(VERSION):;@:)
+  endif
+endif
+
+.PHONY: install dev test sidecar build cert release guard-os
+
+install:
+	pnpm --dir $(DESKTOP) install --frozen-lockfile
+
+# Tauri bundles puppet-mkd as a sidecar; it must exist as binaries/puppet-mkd-<target-triple>.
+sidecar:
+	cargo build -p puppet-mkd $(if $(DEBUG),,--release)
+	mkdir -p $(DESKTOP)/src-tauri/binaries
+	cp target/$(if $(DEBUG),debug,release)/puppet-mkd$(EXE) $(DESKTOP)/src-tauri/binaries/puppet-mkd-$(TRIPLE)$(EXE)
+
+dev: install
+	$(MAKE) sidecar DEBUG=1
+	pnpm --dir $(DESKTOP) tauri dev
+
+test: install
+	$(MAKE) sidecar DEBUG=1
+	cargo test --workspace
+	pnpm --dir $(DESKTOP) build
+
+guard-os:
+	@if [ "$(OS)" = linux ]; then echo "Linux builds are deferred for now." >&2; exit 1; fi
+
+# VERSION_OVERRIDE lets `release` stamp the version without editing tracked files.
+build: guard-os install sidecar
+ifeq ($(OS),macos)
+	@security find-identity -v -p codesigning | grep -q "$(SIGNING_ID)" || \
+	  { echo "Signing identity '$(SIGNING_ID)' not found. Run 'make cert' once." >&2; exit 1; }
+	APPLE_SIGNING_IDENTITY="$(SIGNING_ID)" pnpm --dir $(DESKTOP) tauri build --bundles $(BUNDLES) \
+	  $(if $(VERSION_OVERRIDE),--config '{"version":"$(VERSION_OVERRIDE)"}')
+else
+	pnpm --dir $(DESKTOP) tauri build --bundles $(BUNDLES) \
+	  $(if $(VERSION_OVERRIDE),--config '{"version":"$(VERSION_OVERRIDE)"}')
+endif
+
+# macOS ties Accessibility permission to the signing identity. Every build must use the same
+# one, so create it once and back up $(SIGNING_DIR)/identity.p12 (needed on a new Mac).
+cert:
+	@[ "$(OS)" = macos ] || { echo "cert is macOS only" >&2; exit 1; }
+	@if security find-identity -v -p codesigning | grep -q "$(SIGNING_ID)"; then \
+	  echo "'$(SIGNING_ID)' already in the keychain."; exit 0; fi; \
+	mkdir -p "$(SIGNING_DIR)" && chmod 700 "$(SIGNING_DIR)" && cd "$(SIGNING_DIR)" && \
+	/usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=$(SIGNING_ID)" \
+	  -keyout key.pem -out cert.pem \
+	  -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning" && \
+	/usr/bin/openssl pkcs12 -export -inkey key.pem -in cert.pem -out identity.p12 -passout pass:puppet-mk && \
+	security import identity.p12 -k "$$HOME/Library/Keychains/login.keychain-db" -P puppet-mk -T /usr/bin/codesign && \
+	security add-trusted-cert -p codeSign -k "$$HOME/Library/Keychains/login.keychain-db" cert.pem && \
+	rm key.pem && echo "Created '$(SIGNING_ID)'. Back up $(SIGNING_DIR)/identity.p12 (password: puppet-mk)."
+
+# CLAUDE.md §5.1. Re-running for an existing version skips tagging and re-uploads (--clobber).
+release: guard-os
+	@[[ "$(VERSION)" =~ ^[0-9]+\.[0-9]+\.[0-9]+$$ ]] || { echo "usage: make release X.Y.Z" >&2; exit 1; }
+	@if git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null; then \
+	  echo "Tag v$(VERSION) exists, skipping."; \
+	else \
+	  git tag -a "v$(VERSION)" -m "Puppet MK v$(VERSION)" && git push origin "v$(VERSION)"; \
+	fi
+	@if [ "$$(gh repo view $(RELEASE_REPO) --json isEmpty -q .isEmpty)" = true ]; then \
+	  echo "Seeding empty $(RELEASE_REPO) with a README so it can hold releases."; \
+	  gh api -X PUT "repos/$(RELEASE_REPO)/contents/README.md" -f message="chore: init releases" \
+	    -f content="$$(printf '# Puppet MK releases\n\nDownloads for [Puppet MK](https://github.com/$(REPO)).\n' | base64)" >/dev/null; \
+	fi
+	@gh release view "v$(VERSION)" -R $(RELEASE_REPO) >/dev/null 2>&1 || \
+	  gh release create "v$(VERSION)" -R $(RELEASE_REPO) --title "Puppet MK v$(VERSION)" \
+	    --notes "Puppet MK v$(VERSION). Source: https://github.com/$(REPO)/releases/tag/v$(VERSION)"
+	$(MAKE) build VERSION_OVERRIDE=$(VERSION)
+	gh release upload "v$(VERSION)" $(ARTIFACTS) -R $(RELEASE_REPO) --clobber

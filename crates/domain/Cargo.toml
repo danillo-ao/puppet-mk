@@ -1,0 +1,9 @@
+[package]
+name = "puppet-domain"
+description = "Puppet MK domain model: pure types and rules, no I/O."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true

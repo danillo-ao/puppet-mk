@@ -1,0 +1,12 @@
+{
+  "role": { "master": "Master", "puppet": "Puppet", "thisMachine": "This machine" },
+  "nav": { "clients": "Clients", "displays": "Displays", "network": "Network", "settings": "Settings", "about": "About" },
+  "pages": {
+    "clients": { "title": "Clients", "lead": "Every Puppet MK on your network. Orange marks the machine that has your cursor.", "empty": "No other clients found yet. Open Puppet MK on another computer on this network." },
+    "displays": { "title": "Displays", "lead": "Arrange the screens the way they sit on your desk.", "empty": "Your screens appear here once a second client connects." },
+    "network": { "title": "Network", "lead": "Choose which network interfaces Puppet MK uses.", "empty": "Interface filtering arrives with the network feature." },
+    "settings": { "title": "Settings", "lead": "How Puppet MK behaves on this machine.", "mode": "Mode", "modeHint": "The master has the keyboard and mouse plugged in. Only one master per network; you can change this any time." },
+    "about": { "title": "About", "lead": "Version and updates.", "version": "Version {{version}}" }
+  },
+  "errors": { "backend": "Couldn't reach the Puppet MK backend: {{message}}" }
+}

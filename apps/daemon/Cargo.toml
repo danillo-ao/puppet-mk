@@ -1,0 +1,10 @@
+[package]
+name = "puppet-mkd"
+description = "Puppet MK background service: input capture/injection and LAN sessions."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+puppet-domain.workspace = true
+puppet-application.workspace = true
+puppet-infrastructure.workspace = true

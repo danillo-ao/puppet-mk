@@ -1,0 +1,155 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* Theme follows the OS; no manual toggle yet. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Manrope Variable', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+    --color-signal: var(--signal);
+    --color-ok: var(--ok);
+    --color-warn: var(--warn);
+    --color-role: var(--role);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Anodised Hi-Fi (see DESIGN.md). Colour is only ever a signal:
+   orange = in control, green = connected, amber = needs attention. */
+:root {
+    --background: #f3f4f5;
+    --foreground: #17181a;
+    --card: #ffffff;
+    --card-foreground: #17181a;
+    --popover: #ffffff;
+    --popover-foreground: #17181a;
+    --primary: #17181a;
+    --primary-foreground: #f3f4f5;
+    --secondary: #e6e8eb;
+    --secondary-foreground: #17181a;
+    --muted: #e6e8eb;
+    --muted-foreground: #55595f;
+    --accent: #dcdfe3;
+    --accent-foreground: #17181a;
+    --destructive: #b8322a;
+    --border: #d5d8dc;
+    --input: #c9cdd2;
+    --ring: var(--role);
+    --radius: 0.5rem;
+    --sidebar: #e6e8eb;
+    --sidebar-foreground: #17181a;
+    --sidebar-primary: #17181a;
+    --sidebar-primary-foreground: #f3f4f5;
+    --sidebar-accent: #d5d8dc;
+    --sidebar-accent-foreground: #17181a;
+    --sidebar-border: #d5d8dc;
+    --sidebar-ring: var(--role);
+    --signal: #c2530a;
+    --ok: #1f8a4c;
+    --warn: #9a6200;
+    --puppet: #2c62c9;
+    --role: var(--puppet);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #141517;
+    --foreground: #eceef1;
+    --card: #1a1c1f;
+    --card-foreground: #eceef1;
+    --popover: #1f2124;
+    --popover-foreground: #eceef1;
+    --primary: #eceef1;
+    --primary-foreground: #141517;
+    --secondary: #2a2d31;
+    --secondary-foreground: #eceef1;
+    --muted: #2a2d31;
+    --muted-foreground: #a7abb2;
+    --accent: #2a2d31;
+    --accent-foreground: #eceef1;
+    --destructive: #ff7b6e;
+    --border: #2c2f33;
+    --input: #3a3e44;
+    --ring: var(--role);
+    --sidebar: #1f2124;
+    --sidebar-foreground: #eceef1;
+    --sidebar-primary: #eceef1;
+    --sidebar-primary-foreground: #141517;
+    --sidebar-accent: #2a2d31;
+    --sidebar-accent-foreground: #eceef1;
+    --sidebar-border: #2c2f33;
+    --sidebar-ring: var(--role);
+    --signal: #ff7a1a;
+    --ok: #5fcf80;
+    --warn: #f0b35a;
+    --puppet: #6fa8ff;
+  }
+}
+
+/* Master/puppet difference (CLAUDE.md §7): the role colour drives the rail lamp and focus. */
+[data-mode="master"] { --role: var(--signal); }
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+    color-scheme: light dark;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--role) 30%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--role);
+    outline-offset: 2px;
+  }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; border: 2px solid var(--background); }
+}

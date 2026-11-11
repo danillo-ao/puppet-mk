@@ -1,0 +1,9 @@
+[package]
+name = "puppet-application"
+description = "Puppet MK use cases and the ports (traits) infrastructure must implement."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+puppet-domain.workspace = true
+thiserror.workspace = true

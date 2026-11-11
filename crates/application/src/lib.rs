@@ -1,0 +1,17 @@
+//! Use cases and ports. Depends only on the domain; adapters in `puppet-infrastructure`
+//! implement the ports, and the apps (daemon, desktop) wire them together.
+
+pub mod ports;
+pub mod use_cases;
+
+#[derive(Debug, thiserror::Error)]
+pub enum AppError {
+    #[error(transparent)]
+    Domain(#[from] puppet_domain::DomainError),
+    #[error("storage: {0}")]
+    Storage(String),
+    #[error("network: {0}")]
+    Network(String),
+}
+
+pub type AppResult<T> = Result<T, AppError>;

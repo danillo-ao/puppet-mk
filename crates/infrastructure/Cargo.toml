@@ -1,0 +1,14 @@
+[package]
+name = "puppet-infrastructure"
+description = "Puppet MK adapters: OS input, LAN networking, persistence."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+puppet-domain.workspace = true
+puppet-application.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+dirs.workspace = true
+gethostname.workspace = true
