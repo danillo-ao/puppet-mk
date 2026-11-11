@@ -4,7 +4,7 @@ import { RotateCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { SectionProps } from "@/app/App";
 import { EmptyState, Page, Panel } from "@/components/layout/PageHeader";
-import { SettingRow, checkbox, field } from "@/components/layout/SettingRow";
+import { SettingRow, checkbox, field, select } from "@/components/layout/SettingRow";
 import { Button } from "@/components/ui/button";
 import type { Display, DisplaySettings, Settings } from "@/domain/settings";
 import { backend } from "@/infrastructure/backend";
@@ -49,15 +49,39 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
       <Panel
         title={t("displays.canvas")}
         hint={
-          settings.active_profile
-            ? t("displays.activeProfile", { name: settings.active_profile })
-            : t("displays.arrangeHint")
+          <>
+            {t(master ? "displays.arrangeHintMaster" : "displays.arrangeHint")}
+            {settings.active_profile && <> {t("displays.activeProfile", { name: settings.active_profile })}</>}
+          </>
         }
         action={
-          <Button variant="ghost" size="sm" onClick={refresh} disabled={scanning}>
-            <RotateCw className={cn(scanning && "motion-safe:animate-spin")} />
-            {t("pages.network.refresh")}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            {/* Spec 8: toggle profiles right where the arrangement is. */}
+            {master && settings.profiles.length > 0 && (
+              <select
+                aria-label={t("displays.profiles")}
+                value={settings.active_profile ?? ""}
+                disabled={pending}
+                onChange={(e) => run(backend.activateProfile(e.target.value))}
+                className={`${select} h-7 w-44 text-[13px]`}
+              >
+                {!settings.active_profile && (
+                  <option value="" disabled>
+                    {t("displays.noProfile")}
+                  </option>
+                )}
+                {settings.profiles.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Button variant="ghost" size="sm" onClick={refresh} disabled={scanning}>
+              <RotateCw className={cn(scanning && "motion-safe:animate-spin")} />
+              {t("pages.network.refresh")}
+            </Button>
+          </div>
         }
       >
         {displays.length === 0 ? (
@@ -70,6 +94,7 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
               owner={owner}
               disabled={pending}
               onMove={(id, x, y) => run(backend.moveDisplay(id, x, y))}
+              onToggle={master ? (d) => run(backend.setDisplayEnabled(d.id, !d.enabled)) : undefined}
             />
           </div>
         )}
@@ -79,27 +104,6 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
       </Panel>
 
       <fieldset disabled={pending} className="grid min-w-0 gap-6">
-        {master && remote.length > 0 && (
-          <Panel title={t("displays.useTitle")}>
-            {remote.map((d) => (
-              <SettingRow
-                key={d.id}
-                htmlFor={`use-${d.id}`}
-                label={`${d.name} · ${owner(d)}`}
-                hint={t(d.enabled ? "displays.useOn" : "displays.useOff")}
-              >
-                <input
-                  id={`use-${d.id}`}
-                  type="checkbox"
-                  checked={d.enabled}
-                  onChange={(e) => run(backend.setDisplayEnabled(d.id, e.target.checked))}
-                  className={checkbox}
-                />
-              </SettingRow>
-            ))}
-          </Panel>
-        )}
-
         <Panel title={t("displays.switching")}>
           {options.map((key) => (
             <SettingRow key={key} htmlFor={`ds-${key}`} label={t(`displays.${key}`)} hint={t(`displays.${key}Hint`)}>
@@ -115,7 +119,7 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
         </Panel>
       </fieldset>
 
-      {master && <Profiles settings={settings} disabled={pending} run={run} />}
+      {master && <Profiles settings={settings} owner={owner} disabled={pending} run={run} />}
     </Page>
   );
 }
@@ -140,12 +144,15 @@ function Arrangement({
   owner,
   disabled,
   onMove,
+  onToggle,
 }: {
   displays: Display[];
   localClient: string;
   owner: (d: Display) => string;
   disabled: boolean;
   onMove: (id: string, x: number, y: number) => Promise<unknown>;
+  /** Master: turns a puppet's screen on/off from the screen itself. */
+  onToggle?: (d: Display) => void;
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
@@ -207,26 +214,14 @@ function Arrangement({
           const at = preview?.id === d.id ? preview : d.bounds;
           const local = d.client === localClient;
           const native = `${Math.round(d.bounds.w * d.scale)}×${Math.round(d.bounds.h * d.scale)}`;
+          const dragging = preview?.id === d.id;
           return (
-            <button
+            <div
               key={d.id}
-              type="button"
-              disabled={disabled && preview?.id !== d.id}
-              onPointerDown={(e) => down(e, d)}
-              onPointerMove={move}
-              onPointerUp={up}
-              onPointerCancel={up}
-              onKeyDown={(e) => key(e, d)}
-              aria-label={t("displays.boxLabel", { name: d.name, owner: owner(d), size: native })}
-              title={t("displays.info", { name: d.name, size: native, scale: Math.round(d.scale * 100), owner: owner(d) })}
               className={cn(
-                "absolute flex cursor-grab touch-none flex-col items-start justify-end overflow-hidden rounded-md border-2 p-2 text-left shadow-[0_2px_8px_-2px_rgb(0_0_0/0.18)] outline-none select-none active:cursor-grabbing focus-visible:ring-3 focus-visible:ring-role/30",
+                "absolute",
                 // Snap back into place after a drop; follow the pointer 1:1 while dragging.
-                preview?.id === d.id
-                  ? "z-10 scale-[1.02] shadow-[0_12px_28px_-8px_rgb(0_0_0/0.35)]"
-                  : "transition-[left,top,scale,box-shadow] duration-300 ease-(--ease-out) hover:shadow-[0_6px_16px_-6px_rgb(0_0_0/0.3)]",
-                local ? "border-role bg-[color-mix(in_srgb,var(--card),var(--role)_10%)]" : "border-input bg-card",
-                !d.enabled && "border-dashed opacity-50",
+                dragging ? "z-10" : "transition-[left,top] duration-300 ease-(--ease-out)",
               )}
               style={{
                 left: at.x * fit.k + fit.ox,
@@ -235,24 +230,97 @@ function Arrangement({
                 height: d.bounds.h * fit.k,
               }}
             >
-              {/* Menu-bar strip: role colour on this machine's screens. */}
-              <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1.5", local ? "bg-role/70" : "bg-input/70")} />
-              <span className="w-full truncate text-xs font-semibold">{d.name}</span>
-              <span className="w-full truncate text-[11px] text-muted-foreground">{owner(d)}</span>
-              <span className="w-full truncate font-mono text-[11px] text-muted-foreground tabular-nums">{native}</span>
-            </button>
+              <button
+                type="button"
+                disabled={disabled && !dragging}
+                onPointerDown={(e) => down(e, d)}
+                onPointerMove={move}
+                onPointerUp={up}
+                onPointerCancel={up}
+                onKeyDown={(e) => key(e, d)}
+                aria-label={t("displays.boxLabel", { name: d.name, owner: owner(d), size: native })}
+                title={t("displays.info", { name: d.name, size: native, scale: Math.round(d.scale * 100), owner: owner(d) })}
+                className={cn(
+                  "absolute inset-0 flex cursor-grab touch-none flex-col items-start justify-end overflow-hidden rounded-md border-2 p-2 text-left shadow-[0_2px_8px_-2px_rgb(0_0_0/0.18)] outline-none select-none active:cursor-grabbing focus-visible:ring-3 focus-visible:ring-role/30",
+                  dragging
+                    ? "scale-[1.02] shadow-[0_12px_28px_-8px_rgb(0_0_0/0.35)]"
+                    : "transition-[scale,box-shadow,opacity] duration-300 ease-(--ease-out) hover:shadow-[0_6px_16px_-6px_rgb(0_0_0/0.3)]",
+                  local ? "border-role bg-[color-mix(in_srgb,var(--card),var(--role)_10%)]" : "border-input bg-card",
+                  // Off: still on the canvas, hatched and faded, so it can be turned back on.
+                  !d.enabled &&
+                    "border-dashed bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_srgb,var(--border)_70%,transparent)_6px_7px)] text-muted-foreground opacity-60 shadow-none",
+                )}
+              >
+                {/* Menu-bar strip: role colour on this machine's screens. */}
+                <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1.5", local ? "bg-role/70" : "bg-input/70")} />
+                {!d.enabled && (
+                  <span className="mb-auto rounded-full border bg-background px-1.5 font-mono text-[10px] tracking-[0.08em] uppercase">
+                    {t("displays.ignoredTag")}
+                  </span>
+                )}
+                <span className="w-full truncate text-xs font-semibold">{d.name}</span>
+                <span className="w-full truncate text-[11px] text-muted-foreground">{owner(d)}</span>
+                <span className="w-full truncate font-mono text-[11px] text-muted-foreground tabular-nums">{native}</span>
+              </button>
+              {onToggle && !local && !dragging && (
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={d.enabled}
+                  disabled={disabled}
+                  onChange={() => onToggle(d)}
+                  aria-label={t("displays.use", { name: d.name, owner: owner(d) })}
+                  title={t(d.enabled ? "displays.useOn" : "displays.useOff")}
+                  className={cn(checkbox, "absolute top-3 right-2 z-10 origin-top-right scale-[0.8]")}
+                />
+              )}
+            </div>
           );
         })}
     </div>
   );
 }
 
+/** A profile's arrangement in miniature: this machine's screens in the role colour. */
+function Thumb({ displays, local }: { displays: Display[]; local: string }) {
+  if (displays.length === 0) return <span aria-hidden className="h-9 w-14 shrink-0 rounded-md border border-dashed" />;
+  const xs = displays.flatMap((d) => [d.bounds.x, d.bounds.x + d.bounds.w]);
+  const ys = displays.flatMap((d) => [d.bounds.y, d.bounds.y + d.bounds.h]);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  const [w, h] = [Math.max(...xs) - x, Math.max(...ys) - y];
+  // Adjacent screens share an edge; a small inset keeps them apart.
+  const gap = Math.max(w, h) * 0.015;
+  return (
+    <svg aria-hidden viewBox={`${x} ${y} ${w} ${h}`} className="h-9 w-14 shrink-0 overflow-visible">
+      {displays.map((d) => (
+        <rect
+          key={d.id}
+          x={d.bounds.x + gap}
+          y={d.bounds.y + gap}
+          width={Math.max(d.bounds.w - gap * 2, 1)}
+          height={Math.max(d.bounds.h - gap * 2, 1)}
+          rx={gap * 2}
+          vectorEffect="non-scaling-stroke"
+          strokeWidth={1.25}
+          strokeDasharray={d.enabled ? undefined : "2 2"}
+          className={cn(
+            d.client === local ? "fill-role/25 stroke-role" : "fill-card stroke-muted-foreground/70",
+            !d.enabled && "opacity-50",
+          )}
+        />
+      ))}
+    </svg>
+  );
+}
+
 function Profiles({
   settings,
+  owner,
   disabled,
   run,
 }: {
   settings: Settings;
+  owner: (d: Display) => string;
   disabled: boolean;
   run: (p: Promise<Settings>) => Promise<unknown>;
 }) {
@@ -279,10 +347,13 @@ function Profiles({
                 )}
               >
                 {active && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-role" />}
+                <Thumb displays={p.layout.displays} local={settings.client.id} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{p.name}</span>
-                  <span className="block font-mono text-xs text-muted-foreground">
-                    {t("displays.profileCount", { count: p.layout.displays.length })}
+                  <span className="block truncate text-xs text-muted-foreground">
+                    <span className="font-mono">{t("displays.profileCount", { count: p.layout.displays.length })}</span>
+                    {" · "}
+                    {[...new Set(p.layout.displays.map(owner))].join(", ")}
                   </span>
                 </span>
                 {active ? (

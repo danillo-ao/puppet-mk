@@ -7,7 +7,7 @@ use std::{net::ToSocketAddrs, time::Duration};
 use puppet_application::{AppResult, ports::SettingsRepository, use_cases};
 use puppet_domain::{
     ClientId, ClientSettings, DisplayId, DisplaySettings, GeneralSettings, MacosSettings, Mode, NetworkInterface, Peer,
-    PermissionKind, Settings, SystemStatus,
+    PermissionKind, ServiceState, Settings, SystemStatus,
 };
 use puppet_infrastructure::{
     input,
@@ -219,6 +219,18 @@ fn request_permission(kind: PermissionKind) -> CmdResult<SystemStatus> {
     Ok(system::status())
 }
 
+/// Same state the tray icon shows (dashboard, spec 8).
+#[tauri::command]
+fn get_service_state() -> ServiceState {
+    tray::current()
+}
+
+/// Starts a stopped service, restarts a running one (tray "Restart Service").
+#[tauri::command]
+fn restart_service() -> CmdResult<()> {
+    tray::restart()
+}
+
 /// The window's language, so the tray menu matches it (spec 7).
 #[tauri::command]
 fn set_tray_language(app: tauri::AppHandle, language: String) {
@@ -268,6 +280,8 @@ pub fn run() {
             set_launch_at_login,
             set_run_on_lock_screen,
             request_permission,
+            get_service_state,
+            restart_service,
             set_tray_language
         ])
         .build(tauri::generate_context!())

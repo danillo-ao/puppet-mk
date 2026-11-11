@@ -8,6 +8,7 @@ import type {
   NetworkInterface,
   Peer,
   PermissionKind,
+  ServiceState,
   Settings,
   SystemStatus,
 } from "@/domain/settings";
@@ -47,4 +48,7 @@ export const backend = {
   // macOS: waits for the administrator password dialog.
   setRunOnLockScreen: (on: boolean) => invoke<SystemStatus>("set_run_on_lock_screen", { on }),
   requestPermission: (kind: PermissionKind) => invoke<SystemStatus>("request_permission", { kind }),
+  getServiceState: () => invoke<ServiceState>("get_service_state"),
+  // Starts a stopped service; a running one restarts itself within ~2 s.
+  restartService: () => invoke<void>("restart_service"),
 };

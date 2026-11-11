@@ -77,7 +77,11 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app, None),
             "displays" => show(app, Some("displays")),
-            "restart" => restart(),
+            "restart" => {
+                if let Err(e) = restart() {
+                    eprintln!("restart puppet-mkd: {e}");
+                }
+            }
             "quit" => app.exit(0),
             _ => {}
         })
@@ -135,21 +139,18 @@ pub fn show(app: &AppHandle, section: Option<&str>) {
     }
 }
 
-fn current() -> ServiceState {
+pub fn current() -> ServiceState {
     TomlSettingsRepository::at_default_location()
         .and_then(|r| r.load())
         .map_or(ServiceState::Stopped, |s| service::state(s.network.session_port))
 }
 
 /// A stopped service is started; a running one is asked to restart itself.
-fn restart() {
-    let result = if current() == ServiceState::Stopped {
+pub fn restart() -> Result<(), String> {
+    if current() == ServiceState::Stopped {
         system::start_daemon().map_err(|e| e.to_string())
     } else {
         service::request_restart().map_err(|e| e.to_string())
-    };
-    if let Err(e) = result {
-        eprintln!("restart puppet-mkd: {e}");
     }
 }
 

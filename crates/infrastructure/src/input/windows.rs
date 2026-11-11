@@ -7,7 +7,11 @@ use std::{
     cell::RefCell,
     mem::{size_of, zeroed},
     ptr::{null, null_mut},
-    sync::atomic::{AtomicBool, AtomicI32, Ordering::SeqCst},
+    sync::{
+        LazyLock,
+        atomic::{AtomicBool, AtomicI32, Ordering::SeqCst},
+        mpsc::{Sender, channel},
+    },
 };
 
 use puppet_application::{
@@ -31,13 +35,13 @@ use windows_sys::{
                 KEYEVENTF_SCANCODE, MAPVK_VK_TO_VSC_EX, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN,
                 MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN,
                 MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT,
-                MapVirtualKeyW, SendInput, VK_CAPITAL,
+                MapVirtualKeyW, SendInput, VK_CAPITAL, VK_RSHIFT,
             },
             WindowsAndMessaging::{
                 CallNextHookEx, CreateCursor, DispatchMessageW, GetClassNameW, GetCursorPos, GetDesktopWindow,
                 GetForegroundWindow, GetMessageW, GetShellWindow, GetSystemMetrics, GetWindowRect, IsZoomed, KBDLLHOOKSTRUCT,
                 LLKHF_EXTENDED, LLKHF_INJECTED, LLKHF_UP, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, OCR_APPSTARTING, OCR_CROSS,
-                OCR_HAND, OCR_IBEAM, OCR_NO, OCR_NORMAL, OCR_SIZEALL, OCR_SIZENESW, OCR_SIZENS, OCR_SIZENWSE, OCR_SIZEWE,
+                OCR_HAND, OCR_HELP, OCR_IBEAM, OCR_NO, OCR_NORMAL, OCR_SIZEALL, OCR_SIZENESW, OCR_SIZENS, OCR_SIZENWSE, OCR_SIZEWE,
                 OCR_UP, OCR_WAIT, SM_CXSCREEN, SM_CXVIRTUALSCREEN, SM_CYSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
                 SM_YVIRTUALSCREEN, SPI_SETCURSORS, SetCursorPos, SetSystemCursor, SetWindowsHookExW, SystemParametersInfoW,
                 TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP,
@@ -170,7 +174,8 @@ unsafe extern "system" fn keyboard_proc(code: i32, w: WPARAM, l: LPARAM) -> LRES
     let scan = match info.scanCode as u16 {
         // Some keyboards and remote tools send no scancode; derive it (0xE0xx for extended).
         0 => (unsafe { MapVirtualKeyW(info.vkCode, MAPVK_VK_TO_VSC_EX) }) as u16,
-        s if info.flags & LLKHF_EXTENDED != 0 => s | 0xE000,
+        // Right Shift comes flagged extended but is not (0xE036 is no key), so it was lost.
+        s if info.flags & LLKHF_EXTENDED != 0 && info.vkCode != u32::from(VK_RSHIFT) => s | 0xE000,
         s => s,
     };
     let swallow = keymap::from_windows(scan).is_some_and(|usage| {
@@ -198,9 +203,9 @@ pub fn grab() {
         PARK.1.store(y, SeqCst);
         SetCursorPos(x, y);
     }
-    if !GRABBED.swap(true, SeqCst) {
-        hide_cursors();
-    }
+    GRABBED.store(true, SeqCst);
+    // Every time, not only on the first grab: a lock screen or UAC prompt reloads the cursors.
+    let _ = CURSOR.send(true);
 }
 
 pub fn release(at: Point) {
@@ -208,10 +213,26 @@ pub fn release(at: Point) {
     // SAFETY: plain call.
     unsafe { SetCursorPos(p.x, p.y) };
     set_last(p);
-    if GRABBED.swap(false, SeqCst) {
-        restore_cursors();
-    }
+    GRABBED.store(false, SeqCst);
+    let _ = CURSOR.send(false);
 }
+
+/// Hides (`true`) or restores the cursors on one thread, in the order asked. grab/release run
+/// on the hook thread and on session threads (a puppet lost): applied there, a slow restore
+/// could interleave with a hide and leave the cursor blank, or a hide could be missed.
+static CURSOR: LazyLock<Sender<bool>> = LazyLock::new(|| {
+    let (tx, rx) = channel::<bool>();
+    std::thread::spawn(move || {
+        while let Ok(mut hide) = rx.recv() {
+            // Only the latest request counts.
+            while let Ok(h) = rx.try_recv() {
+                hide = h;
+            }
+            if hide { hide_cursors() } else { restore_cursors() }
+        }
+    });
+    tx
+});
 
 /// Every system cursor becomes a blank one; `restore_cursors` reloads the user's scheme.
 fn hide_cursors() {
@@ -219,7 +240,9 @@ fn hide_cursors() {
     let xor = [0u8; 128];
     let ids = [
         OCR_NORMAL, OCR_IBEAM, OCR_WAIT, OCR_CROSS, OCR_UP, OCR_SIZENWSE, OCR_SIZENESW, OCR_SIZEWE, OCR_SIZENS, OCR_SIZEALL,
-        OCR_NO, OCR_HAND, OCR_APPSTARTING,
+        OCR_NO, OCR_HAND, OCR_APPSTARTING, OCR_HELP,
+        // OCR_PIN, OCR_PERSON (Windows 10+), not in windows-sys.
+        32671, 32672,
     ];
     for id in ids {
         // SAFETY: masks outlive the call; SetSystemCursor takes ownership of the new cursor.

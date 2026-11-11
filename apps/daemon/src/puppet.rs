@@ -2,14 +2,18 @@
 
 use std::{
     net::{IpAddr, TcpListener, TcpStream},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
     thread,
 };
 
 use puppet_application::{AppResult, ports::SettingsRepository, session::Msg};
 use puppet_domain::{ClientId, ClientSettings, Display, Mode, ServiceState, Settings};
 use puppet_infrastructure::{
-    clipboard, input,
+    clipboard::{self, Content, Incoming},
+    input,
     input::Injector,
     network::session::{self, Writer},
     system::service,
@@ -25,8 +29,16 @@ struct Puppet {
     behavior: Mutex<ClientSettings>,
     /// This machine's displays, to place the cursor the master sends.
     displays: Mutex<Vec<Display>>,
-    /// Clipboard text last exchanged with the master.
-    clip: Mutex<Option<String>>,
+    /// Fingerprint of the clipboard last exchanged with the master.
+    clip: Mutex<Option<u64>>,
+    /// The image or files the master is sending (spec 8).
+    incoming: Mutex<Option<Incoming>>,
+    /// The latest transfer to the master; an older one still running stops.
+    transfer: AtomicU64,
+}
+
+fn limit(b: &ClientSettings) -> u64 {
+    u64::from(b.file_transfer_limit_mb) << 20
 }
 
 pub fn run(ctx: Arc<Ctx>, settings: Settings, listener: TcpListener) -> AppResult<()> {
@@ -38,6 +50,8 @@ pub fn run(ctx: Arc<Ctx>, settings: Settings, listener: TcpListener) -> AppResul
         behavior: Mutex::new(settings.behavior.clone()),
         displays: Mutex::new(settings.client.displays.clone()),
         clip: Mutex::new(None),
+        incoming: Mutex::new(None),
+        transfer: AtomicU64::new(0),
     });
 
     let watcher = p.clone();
@@ -67,7 +81,7 @@ pub fn run(ctx: Arc<Ctx>, settings: Settings, listener: TcpListener) -> AppResul
 }
 
 impl Puppet {
-    fn serve(&self, stream: TcpStream) {
+    fn serve(self: Arc<Self>, stream: TcpStream) {
         let Ok(from) = stream.peer_addr().map(|a| a.ip()) else { return };
         let Ok(s) = self.ctx.repo.load() else { return };
         let (peer, w, mut r) = match session::accept(stream, &s.client, &s.network.password) {
@@ -103,13 +117,25 @@ impl Puppet {
                 || self.ctx.peers.lock().unwrap().get(id).is_some_and(|h| h.client.mode == Mode::Master && h.address == from))
     }
 
-    fn reply(&self, msg: Msg) {
+    /// Whether it went out.
+    fn reply(&self, msg: Msg) -> bool {
         let mut master = self.master.lock().unwrap();
-        if let Some((id, w)) = master.as_mut()
-            && let Err(e) = w.send(&msg)
-        {
-            eprintln!("session: send to {id}: {e}");
+        let Some((id, w)) = master.as_mut() else { return false };
+        w.send(&msg).inspect_err(|e| eprintln!("session: send to {id}: {e}")).is_ok()
+    }
+
+    /// Text goes now; an image or files stream from their own thread so input keeps flowing.
+    fn share(self: &Arc<Self>, c: Content, limit: u64) {
+        let n = self.transfer.fetch_add(1, Ordering::Relaxed) + 1;
+        if c.is_text() {
+            return clipboard::send(&c, n, limit, |m| self.reply(m));
         }
+        let p = self.clone();
+        thread::spawn(move || clipboard::send(&c, n, limit, |m| p.transfer.load(Ordering::Relaxed) == n && p.reply(m)));
+    }
+
+    fn adopt(&self, c: Content, b: &ClientSettings) {
+        *self.clip.lock().unwrap() = clipboard::put(&c, b.sync_clipboard, b.file_transfer).map(|c| c.fingerprint());
     }
 
     fn display(&self, id: &puppet_domain::DisplayId) -> Option<Display> {
@@ -123,7 +149,7 @@ impl Puppet {
         })
     }
 
-    fn on_message(&self, msg: Msg) {
+    fn on_message(self: &Arc<Self>, msg: Msg) {
         let behavior = self.behavior.lock().unwrap().clone();
         let mut injector = self.injector.lock().unwrap();
         match msg {
@@ -152,20 +178,27 @@ impl Puppet {
                 }
                 drop(injector);
                 // What was copied here goes back with the cursor.
-                if behavior.sync_clipboard
-                    && let Some(text) = clipboard::get()
-                {
+                if let Some(c) = clipboard::read(behavior.sync_clipboard, behavior.file_transfer) {
+                    let fp = Some(c.fingerprint());
                     let mut clip = self.clip.lock().unwrap();
-                    if clip.as_ref() != Some(&text) {
-                        *clip = Some(text.clone());
+                    if *clip != fp {
+                        *clip = fp;
                         drop(clip);
-                        self.reply(Msg::Clipboard(text));
+                        self.share(c, limit(&behavior));
                     }
                 }
             }
-            Msg::Clipboard(text) if behavior.sync_clipboard => {
-                clipboard::set(&text);
-                *self.clip.lock().unwrap() = Some(text);
+            Msg::Clipboard(text) if behavior.sync_clipboard => self.adopt(Content::Text(text), &behavior),
+            Msg::ClipboardData { id, kind, size } if behavior.file_transfer => {
+                *self.incoming.lock().unwrap() = Incoming::begin(id, kind, size, limit(&behavior));
+            }
+            Msg::ClipboardChunk { id, data } => {
+                let mut incoming = self.incoming.lock().unwrap();
+                if let Some(c) = incoming.as_mut().and_then(|i| i.chunk(id, &data)) {
+                    *incoming = None;
+                    drop(incoming);
+                    self.adopt(c, &behavior);
+                }
             }
             Msg::Sync { version, settings } => {
                 self.ctx.receive_sync(version, settings, true);

@@ -16,6 +16,7 @@ socket2.workspace = true
 if-addrs.workspace = true
 auto-launch.workspace = true
 arboard.workspace = true
+image.workspace = true
 chacha20poly1305.workspace = true
 pbkdf2.workspace = true
 sha2.workspace = true

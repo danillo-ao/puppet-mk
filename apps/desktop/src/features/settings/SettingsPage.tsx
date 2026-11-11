@@ -2,8 +2,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SectionProps } from "@/app/App";
 import { Page, Panel } from "@/components/layout/PageHeader";
-import { SettingRow } from "@/components/layout/SettingRow";
+import { SettingRow, select } from "@/components/layout/SettingRow";
 import type { Mode } from "@/domain/settings";
+import { backend } from "@/infrastructure/backend";
+import { chooseLanguage, languageChoice, languages, type LanguageChoice } from "@/i18n";
 import { useLanMaster } from "@/features/mode/useLanMaster";
 import { cn } from "@/lib/utils";
 import { GeneralSettingsForm } from "./GeneralSettingsForm";
@@ -12,7 +14,13 @@ import { SystemSection } from "./SystemSection";
 const modes: Mode[] = ["master", "puppet"];
 
 export function SettingsPage({ settings, onModeChange, onSettingsChange }: SectionProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [language, setLanguage] = useState(languageChoice);
+  const pickLanguage = (choice: LanguageChoice) => {
+    setLanguage(choice);
+    // The tray menu reads the same locale files; tell it which one.
+    chooseLanguage(choice).then(() => backend.setTrayLanguage(i18n.language)).catch(() => undefined);
+  };
   const current = settings?.client.mode;
   const { master } = useLanMaster();
   const [pending, setPending] = useState(false);
@@ -62,6 +70,21 @@ export function SettingsPage({ settings, onModeChange, onSettingsChange }: Secti
               </button>
             ))}
           </div>
+        </SettingRow>
+        <SettingRow htmlFor="language" label={t("pages.settings.language")} hint={t("pages.settings.languageHint")}>
+          <select
+            id="language"
+            value={language}
+            onChange={(e) => pickLanguage(e.target.value as LanguageChoice)}
+            className={`${select} w-48`}
+          >
+            <option value="system">{t("pages.settings.languageSystem")}</option>
+            {languages.map((l) => (
+              <option key={l} value={l} lang={l}>
+                {t(`languages.${l}`)}
+              </option>
+            ))}
+          </select>
         </SettingRow>
       </Panel>
       {settings && (

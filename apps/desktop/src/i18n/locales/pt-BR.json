@@ -16,6 +16,7 @@
     "stopped": "Puppet MK — serviço parado"
   },
   "nav": {
+    "dashboard": "Painel",
     "clients": "Clientes",
     "displays": "Telas",
     "network": "Rede",
@@ -23,9 +24,13 @@
     "about": "Sobre"
   },
   "pages": {
+    "dashboard": {
+      "title": "Painel",
+      "lead": "Se o compartilhamento está funcionando, quem está por perto e os comandos que você mais usa."
+    },
     "clients": {
       "title": "Clientes",
-      "lead": "Todos os Puppet MK na sua rede. Laranja marca a máquina que está com o seu cursor.",
+      "lead": "Todos os Puppet MK na sua rede. Vermelho marca o mestre, a máquina com o teclado e o mouse.",
       "empty": "Nenhum fantoche ainda. Use Adicionar fantoche para escolher um encontrado na rede ou digitar o endereço.",
       "puppetLead": "Estas configurações valem para esta máquina enquanto o mestre a controla."
     },
@@ -54,7 +59,10 @@
       "title": "Configurações",
       "lead": "Como o Puppet MK se comporta nesta máquina.",
       "mode": "Modo",
-      "modeHint": "O mestre é onde o teclado e o mouse estão conectados. Só um mestre por rede; você pode mudar isso a qualquer momento."
+      "modeHint": "O mestre é onde o teclado e o mouse estão conectados. Só um mestre por rede; você pode mudar isso a qualquer momento.",
+      "language": "Idioma",
+      "languageHint": "O idioma desta janela e do menu da bandeja, só nesta máquina.",
+      "languageSystem": "Igual ao do sistema"
     },
     "about": {
       "title": "Sobre",
@@ -139,7 +147,6 @@
     "canvas": "Disposição das telas",
     "boxLabel": "{{name}}, {{owner}}, {{size}} pixels. As setas movem a tela.",
     "info": "{{name}}\n{{size}} pixels · escala {{scale}}%\nComputador: {{owner}}",
-    "useTitle": "Telas dos fantoches",
     "useOn": "Em uso. O cursor pode entrar nesta tela.",
     "useOff": "Ignorada. O cursor pula esta tela; o fantoche continua mostrando-a.",
     "switching": "Troca de tela",
@@ -156,7 +163,11 @@
     "deleteProfile": "Excluir o perfil {{name}}",
     "profileName": "Nome do perfil",
     "saveProfile": "Salvar disposição atual",
-    "overwrite": "Substituir perfil"
+    "overwrite": "Substituir perfil",
+    "arrangeHintMaster": "Arraste uma tela para onde ela fica na sua mesa; ela se encaixa na borda mais próxima. Use a chave de uma tela de fantoche para o cursor pulá-la.",
+    "noProfile": "Nenhum perfil",
+    "ignoredTag": "Ignorada",
+    "use": "Usar {{name}} ({{owner}})"
   },
   "general": {
     "startup": "Inicialização",
@@ -244,5 +255,52 @@
       "installing": "Baixando e instalando a {{version}}. O Puppet MK reinicia ao terminar.",
       "error": "Não foi possível atualizar: {{message}}"
     }
+  },
+  "languages": {
+    "en": "English",
+    "pt-BR": "Português (Brasil)"
+  },
+  "dashboard": {
+    "service": "Serviço do Puppet MK",
+    "checking": "Verificando…",
+    "state": {
+      "connected": "Conectado",
+      "running": "Rodando, sem conexão",
+      "stopped": "Parado"
+    },
+    "stateHint": {
+      "connected": {
+        "master": "Seu teclado e mouse alcançam pelo menos um fantoche.",
+        "puppet": "O mestre está controlando esta máquina."
+      },
+      "running": {
+        "master": "Esperando um fantoche. Adicione um em Clientes e confira se ele está na rede.",
+        "puppet": "Esperando o mestre se conectar."
+      },
+      "stopped": {
+        "master": "Nada é compartilhado até o serviço rodar.",
+        "puppet": "O mestre não consegue controlar esta máquina até o serviço rodar."
+      }
+    },
+    "start": "Iniciar serviço",
+    "restart": "Reiniciar serviço",
+    "started": "Iniciando o serviço do Puppet MK.",
+    "restarted": "Reiniciando o serviço do Puppet MK. Ele volta em alguns segundos.",
+    "permissions": "Permissão do macOS faltando: {{names}}. O compartilhamento não funciona sem ela.",
+    "open": {
+      "clients": "Gerenciar",
+      "displays": "Organizar",
+      "settings": "Alterar",
+      "network": "Configurar"
+    },
+    "noMaster": "Nenhum mestre encontrado",
+    "noMasterHint": "Abra o Puppet MK no computador com o teclado e o mouse, no modo Mestre.",
+    "screens": "Telas",
+    "ignored_one": "{{count}} tela de fantoche ignorada",
+    "ignored_other": "{{count}} telas de fantoche ignoradas",
+    "noProfile": "Nenhum",
+    "encryption": "Sessões criptografadas",
+    "on": "Ligado",
+    "off": "Desligado"
   }
 }

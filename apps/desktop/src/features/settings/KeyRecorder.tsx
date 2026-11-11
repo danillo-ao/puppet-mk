@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,18 @@ export function keyParts(accel: string, os: Os): string[] {
   });
 }
 
+/** An accelerator as key caps. */
+export function Keys({ value, os }: { value: string; os: Os }) {
+  return keyParts(value, os).map((p, i) => (
+    <kbd
+      key={i}
+      className="min-w-5 rounded-md border border-b-2 bg-muted px-1.5 text-center font-mono text-[11px] leading-[18px] font-semibold animate-in fade-in zoom-in-90 duration-200"
+    >
+      {p}
+    </kbd>
+  ));
+}
+
 /**
  * Click, then press the keys. `withModifier` (shortcuts) waits until a modifier is held with
  * the key; without it (panic key) the first key wins, Escape included.
@@ -49,32 +61,45 @@ export function KeyRecorder({
   const { t } = useTranslation();
   const [recording, setRecording] = useState(false);
   const [needsModifier, setNeedsModifier] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  const latest = useRef(onChange);
+  latest.current = onChange;
 
   const stop = () => {
     setRecording(false);
     setNeedsModifier(false);
   };
-  const key = (e: KeyboardEvent) => {
+  // On the window, not the button: WebKit (macOS) does not focus a clicked button, so the
+  // button's own keydown never fired and nothing was recorded.
+  useEffect(() => {
     if (!recording) return;
-    e.preventDefault();
-    if (MOD_CODES.test(e.code)) return;
-    const mods = MODS.filter(([, flag]) => e[flag]).map(([name]) => name);
-    if (withModifier && mods.length === 0) {
-      if (e.code === "Escape") return stop();
-      return setNeedsModifier(true);
-    }
-    onChange(withModifier ? [...mods, e.code].join("+") : e.code);
-    stop();
-  };
+    const key = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (MOD_CODES.test(e.code)) return;
+      const mods = MODS.filter(([, flag]) => e[flag]).map(([name]) => name);
+      if (withModifier && mods.length === 0) {
+        if (e.code === "Escape") return stop();
+        return setNeedsModifier(true);
+      }
+      latest.current(withModifier ? [...mods, e.code].join("+") : e.code);
+      stop();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [recording, withModifier]);
 
   return (
     <div className="flex items-center gap-1">
       <button
+        ref={ref}
         id={id}
         type="button"
         aria-live="polite"
-        onClick={() => setRecording(true)}
-        onKeyDown={key}
+        onClick={() => {
+          ref.current?.focus();
+          setRecording(true);
+        }}
         onBlur={stop}
         className={cn(
           "flex h-8 min-w-36 items-center justify-center gap-1 rounded-lg border bg-background px-2 text-sm outline-none transition-[border-color,box-shadow,color] duration-150 ease-(--ease-out) hover:border-muted-foreground/40 focus-visible:border-role focus-visible:ring-3 focus-visible:ring-role/20 disabled:opacity-50",
@@ -87,14 +112,7 @@ export function KeyRecorder({
             {needsModifier ? t("general.needsModifier") : t("general.pressKeys")}
           </>
         ) : value ? (
-          keyParts(value, os).map((p, i) => (
-            <kbd
-              key={i}
-              className="min-w-5 rounded-md border border-b-2 bg-muted px-1.5 text-center font-mono text-[11px] leading-[18px] font-semibold animate-in fade-in zoom-in-90 duration-200"
-            >
-              {p}
-            </kbd>
-          ))
+          <Keys value={value} os={os} />
         ) : (
           <span className="text-muted-foreground">{t("general.notSet")}</span>
         )}

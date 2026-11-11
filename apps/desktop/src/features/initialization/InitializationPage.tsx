@@ -9,7 +9,7 @@ import { useLanMaster } from "@/features/mode/useLanMaster";
 import { cn } from "@/lib/utils";
 
 // Each card wears its own role colour, as the sidebar faceplate will once chosen.
-const roleColor: Record<Mode, string> = { master: "var(--signal)", puppet: "var(--puppet)" };
+const roleColor: Record<Mode, string> = { master: "var(--master)", puppet: "var(--puppet)" };
 const roleIcon: Record<Mode, typeof Keyboard> = { master: Keyboard, puppet: Laptop };
 
 /** First launch (spec 1): pick this client's mode. Both options always show; master is
@@ -36,7 +36,7 @@ export function InitializationPage({ onChoose }: { onChoose: (mode: Mode) => Pro
       {/* Both worlds side by side: master warmth on the left, puppet cool on the right. */}
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(45%_60%_at_15%_10%,color-mix(in_srgb,var(--signal)_12%,transparent),transparent),radial-gradient(45%_60%_at_85%_90%,color-mix(in_srgb,var(--puppet)_12%,transparent),transparent)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(45%_60%_at_15%_10%,color-mix(in_srgb,var(--master)_12%,transparent),transparent),radial-gradient(45%_60%_at_85%_90%,color-mix(in_srgb,var(--puppet)_12%,transparent),transparent)]"
       />
       <section className="relative w-full max-w-[760px]">
         <div className="rise">

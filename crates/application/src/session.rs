@@ -31,5 +31,35 @@ pub enum Msg {
     /// The cursor left the receiver: release whatever is still held.
     Leave,
     Clipboard(String),
+    /// Spec 8: an image or files copied with `file_transfer` on. `size` bytes follow in
+    /// `ClipboardChunk`s with the same `id`; a new `id` replaces an unfinished transfer.
+    ClipboardData { id: u64, kind: ClipKind, size: u64 },
+    ClipboardChunk {
+        id: u64,
+        #[serde(with = "b64")]
+        data: Vec<u8>,
+    },
     Sync { version: u64, settings: SharedSettings },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ClipKind {
+    /// A PNG.
+    Image,
+    /// Names and sizes; the bytes come one file after the other, in this order.
+    Files(Vec<(String, u64)>),
+}
+
+/// Bytes as base64: a JSON array of numbers would triple a file's size on the wire.
+mod b64 {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(bytes: &[u8], s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&STANDARD.encode(bytes))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
+        STANDARD.decode(String::deserialize(d)?).map_err(serde::de::Error::custom)
+    }
 }

@@ -16,6 +16,7 @@
     "stopped": "Puppet MK — service stopped"
   },
   "nav": {
+    "dashboard": "Dashboard",
     "clients": "Clients",
     "displays": "Displays",
     "network": "Network",
@@ -23,9 +24,13 @@
     "about": "About"
   },
   "pages": {
+    "dashboard": {
+      "title": "Dashboard",
+      "lead": "Whether sharing is working, who is around, and the commands you use most."
+    },
     "clients": {
       "title": "Clients",
-      "lead": "Every Puppet MK on your network. Orange marks the machine that has your cursor.",
+      "lead": "Every Puppet MK on your network. Red marks the master, the machine with the keyboard and mouse.",
       "empty": "No puppets yet. Use Add puppet to pick one found on the network or enter its address.",
       "puppetLead": "These settings apply to this machine while the master controls it."
     },
@@ -54,7 +59,10 @@
       "title": "Settings",
       "lead": "How Puppet MK behaves on this machine.",
       "mode": "Mode",
-      "modeHint": "The master has the keyboard and mouse plugged in. Only one master per network; you can change this any time."
+      "modeHint": "The master has the keyboard and mouse plugged in. Only one master per network; you can change this any time.",
+      "language": "Language",
+      "languageHint": "The language of this window and the tray menu, on this machine only.",
+      "languageSystem": "Same as the system"
     },
     "about": {
       "title": "About",
@@ -139,7 +147,6 @@
     "canvas": "Screen arrangement",
     "boxLabel": "{{name}}, {{owner}}, {{size}} pixels. Arrow keys move it.",
     "info": "{{name}}\n{{size}} pixels · scale {{scale}}%\nComputer: {{owner}}",
-    "useTitle": "Puppet screens",
     "useOn": "In use. The cursor can move onto this screen.",
     "useOff": "Ignored. The cursor skips this screen; the puppet keeps showing it.",
     "switching": "Switching",
@@ -156,7 +163,11 @@
     "deleteProfile": "Delete profile {{name}}",
     "profileName": "Profile name",
     "saveProfile": "Save current layout",
-    "overwrite": "Replace profile"
+    "overwrite": "Replace profile",
+    "arrangeHintMaster": "Drag a screen to where it sits on your desk; it snaps to the nearest edge. Use a puppet screen's switch to make the cursor skip it.",
+    "noProfile": "No profile",
+    "ignoredTag": "Ignored",
+    "use": "Use {{name}} ({{owner}})"
   },
   "general": {
     "startup": "Startup",
@@ -244,5 +255,52 @@
       "installing": "Downloading and installing {{version}}. Puppet MK restarts when it’s done.",
       "error": "Couldn’t update: {{message}}"
     }
+  },
+  "languages": {
+    "en": "English",
+    "pt-BR": "Português (Brasil)"
+  },
+  "dashboard": {
+    "service": "Puppet MK service",
+    "checking": "Checking…",
+    "state": {
+      "connected": "Connected",
+      "running": "Running, not connected",
+      "stopped": "Stopped"
+    },
+    "stateHint": {
+      "connected": {
+        "master": "Your keyboard and mouse reach at least one puppet.",
+        "puppet": "The master is controlling this machine."
+      },
+      "running": {
+        "master": "Waiting for a puppet. Add one in Clients and make sure it is on the network.",
+        "puppet": "Waiting for the master to connect."
+      },
+      "stopped": {
+        "master": "Nothing is shared until the service runs.",
+        "puppet": "The master cannot control this machine until the service runs."
+      }
+    },
+    "start": "Start service",
+    "restart": "Restart service",
+    "started": "Starting the Puppet MK service.",
+    "restarted": "Restarting the Puppet MK service. It is back in a few seconds.",
+    "permissions": "Missing macOS permission: {{names}}. Sharing does not work without it.",
+    "open": {
+      "clients": "Manage",
+      "displays": "Arrange",
+      "settings": "Change",
+      "network": "Configure"
+    },
+    "noMaster": "No master found",
+    "noMasterHint": "Open Puppet MK on the computer with the keyboard and mouse, in Master mode.",
+    "screens": "Screens",
+    "ignored_one": "{{count}} puppet screen ignored",
+    "ignored_other": "{{count}} puppet screens ignored",
+    "noProfile": "None",
+    "encryption": "Encrypted sessions",
+    "on": "On",
+    "off": "Off"
   }
 }

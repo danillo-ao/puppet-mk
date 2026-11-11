@@ -17,6 +17,7 @@
     --color-role: var(--role);
     --color-role-foreground: var(--role-foreground);
     --color-puppet: var(--puppet);
+    --color-master: var(--master);
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -59,7 +60,7 @@
 }
 
 /* Anodised Hi-Fi (see DESIGN.md). Colour is only ever a signal:
-   orange = in control, green = connected, amber = needs attention. */
+   red = the master (in control), green = connected, amber = needs attention. */
 :root {
     --background: #f3f4f5;
     --foreground: #17181a;
@@ -92,6 +93,7 @@
     --ok: #1f8a4c;
     --warn: #9a6200;
     --puppet: #2c62c9;
+    --master: #c81e45;
     --role: var(--puppet);
     --role-foreground: #ffffff;
 }
@@ -128,12 +130,13 @@
     --ok: #5fcf80;
     --warn: #f0b35a;
     --puppet: #6fa8ff;
+    --master: #ff5a78;
     --role-foreground: #141517;
   }
 }
 
 /* Master/puppet difference (CLAUDE.md §7): the role colour drives the faceplate, nav, switches and focus. */
-[data-mode="master"] { --role: var(--signal); }
+[data-mode="master"] { --role: var(--master); }
 
 @layer base {
   * {

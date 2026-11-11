@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Info, Keyboard, Laptop, Monitor, Network, Settings as SettingsIcon, Users } from "lucide-react";
+import { Info, Keyboard, Laptop, LayoutDashboard, Monitor, Network, Settings as SettingsIcon, Users } from "lucide-react";
 import { toast } from "sonner";
 import { listen } from "@tauri-apps/api/event";
 import { Toaster } from "@/components/ui/sonner";
@@ -8,6 +8,7 @@ import { RoleMeter } from "@/components/layout/RoleMeter";
 import { cn } from "@/lib/utils";
 import type { Mode, Settings } from "@/domain/settings";
 import { backend } from "@/infrastructure/backend";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { ClientsPage } from "@/features/clients/ClientsPage";
 import { DisplaysPage } from "@/features/displays/DisplaysPage";
 import { NetworkPage } from "@/features/network/NetworkPage";
@@ -17,6 +18,7 @@ import { useAutoUpdate } from "@/features/about/updater";
 import { InitializationPage } from "@/features/initialization/InitializationPage";
 
 const sections = [
+  { id: "dashboard", icon: LayoutDashboard, Page: DashboardPage },
   { id: "clients", icon: Users, Page: ClientsPage },
   { id: "displays", icon: Monitor, Page: DisplaysPage },
   { id: "network", icon: Network, Page: NetworkPage },
@@ -24,15 +26,18 @@ const sections = [
   { id: "about", icon: Info, Page: AboutPage },
 ] as const;
 
+export type SectionId = (typeof sections)[number]["id"];
+
 export type SectionProps = {
   settings: Settings | null;
+  onNavigate: (id: SectionId) => void;
   onModeChange: (mode: Mode) => Promise<void>;
   onSettingsChange: (settings: Settings) => void;
 };
 
 export function App() {
   const { t, i18n } = useTranslation();
-  const [active, setActive] = useState<(typeof sections)[number]["id"]>("clients");
+  const [active, setActive] = useState<SectionId>("dashboard");
   const [settings, setSettings] = useState<Settings | null>(null);
 
   const fail = (e: unknown) => {
@@ -47,7 +52,7 @@ export function App() {
   // Spec 7: the tray menu opens a section (e.g. "Display Manager").
   useEffect(() => {
     const off = listen<string>("navigate", ({ payload }) => {
-      if (sections.some((s) => s.id === payload)) setActive(payload as (typeof sections)[number]["id"]);
+      if (sections.some((s) => s.id === payload)) setActive(payload as SectionId);
     });
     return () => void off.then((f) => f());
   }, []);
@@ -139,7 +144,13 @@ export function App() {
           className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(70%_100%_at_85%_0%,color-mix(in_srgb,var(--role)_11%,transparent),transparent)]"
         />
         <div className="relative px-8 pt-6 pb-10">
-          <Page key={active} settings={settings} onModeChange={onModeChange} onSettingsChange={setSettings} />
+          <Page
+            key={active}
+            settings={settings}
+            onNavigate={setActive}
+            onModeChange={onModeChange}
+            onSettingsChange={setSettings}
+          />
         </div>
       </main>
     </div>

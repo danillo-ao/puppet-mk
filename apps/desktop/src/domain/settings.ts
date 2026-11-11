@@ -101,6 +101,9 @@ export interface GeneralSettings {
 // Mirrors MAX_PANIC_COUNT in crates/domain.
 export const MAX_PANIC_COUNT = 5;
 
+/** What the tray icon shows: no service, running alone, or in a session. */
+export type ServiceState = "stopped" | "running" | "connected";
+
 export type PermissionKind = "accessibility" | "input_monitoring";
 
 /** Read from the OS each time, never stored. */

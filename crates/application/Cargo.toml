@@ -9,3 +9,5 @@ puppet-domain.workspace = true
 thiserror.workspace = true
 # Session messages travel as JSON; the domain types they carry are serde already.
 serde.workspace = true
+# Clipboard images and files travel as base64 inside the JSON frames.
+base64.workspace = true
