@@ -42,13 +42,31 @@ fn read(path: &Path, session_port: u16) -> ServiceState {
 
 /// UI side: ask the running daemon to restart; its settings watch picks this up within 2 s.
 pub fn request_restart() -> std::io::Result<()> {
-    let path = file("service.restart").ok_or_else(|| std::io::Error::other("no config dir"))?;
-    fs::write(path, "")
+    request("service.restart")
 }
 
 /// Daemon side: whether a restart was asked for (and clear the request).
 pub fn take_restart_request() -> bool {
-    file("service.restart").is_some_and(|p| fs::remove_file(p).is_ok())
+    take("service.restart")
+}
+
+/// UI side (tray "Quit"): ask the running daemon to exit, same channel as a restart.
+pub fn request_stop() -> std::io::Result<()> {
+    request("service.stop")
+}
+
+/// Daemon side: whether a stop was asked for (and clear the request).
+pub fn take_stop_request() -> bool {
+    take("service.stop")
+}
+
+fn request(name: &str) -> std::io::Result<()> {
+    let path = file(name).ok_or_else(|| std::io::Error::other("no config dir"))?;
+    fs::write(path, "")
+}
+
+fn take(name: &str) -> bool {
+    file(name).is_some_and(|p| fs::remove_file(p).is_ok())
 }
 
 #[cfg(test)]

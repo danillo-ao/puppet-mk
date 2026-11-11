@@ -72,7 +72,15 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
                     eprintln!("restart puppet-mkd: {e}");
                 }
             }
-            "quit" => app.exit(0),
+            "quit" => {
+                // Quit means the whole app, sharing included (the next app start relaunches it).
+                if current() != ServiceState::Stopped
+                    && let Err(e) = service::request_stop()
+                {
+                    eprintln!("stop puppet-mkd: {e}");
+                }
+                app.exit(0)
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

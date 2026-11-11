@@ -69,8 +69,10 @@ fn run() -> AppResult<()> {
         return Ok(());
     };
     service::report(ServiceState::Running);
-    // A request left from before this start is already served by it.
+    // Requests left from before this start are already served by it (a stop by the app
+    // quitting while no daemon ran must not stop this one).
     service::take_restart_request();
+    service::take_stop_request();
     let me = &settings.client;
     eprintln!("puppet-mkd {} — {} ({:?}, {:?})", env!("CARGO_PKG_VERSION"), me.name, me.mode, me.os);
 
@@ -148,7 +150,7 @@ fn discover(ctx: &Ctx, discovery: &UdpDiscovery, discoverable: bool) {
 }
 
 /// Every `POLL`: restart when the mode, network settings or the binary itself (an update)
-/// changed, or the app's tray asked to; refresh the layout from this machine's monitors and the beacons; when the synced
+/// changed, or the app's tray asked to (or to stop); refresh the layout from this machine's monitors and the beacons; when the synced
 /// part changed here (UI edit, new monitor), bump its version and hand it to `changed` to send.
 pub fn watch(ctx: &Ctx, started: &Settings, mut changed: impl FnMut(&Settings, Option<(u64, SharedSettings)>)) -> ! {
     let binary = exe_time();
@@ -161,6 +163,10 @@ pub fn watch(ctx: &Ctx, started: &Settings, mut changed: impl FnMut(&Settings, O
         if service::take_restart_request() {
             eprintln!("restart requested from the app");
             restart();
+        }
+        if service::take_stop_request() {
+            eprintln!("stop requested from the app");
+            std::process::exit(0);
         }
         let Ok(mut s) = ctx.repo.load() else { continue };
         if s.client.mode != started.client.mode
