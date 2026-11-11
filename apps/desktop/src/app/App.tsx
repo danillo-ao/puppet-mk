@@ -10,6 +10,7 @@ import { DisplaysPage } from "@/features/displays/DisplaysPage";
 import { NetworkPage } from "@/features/network/NetworkPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { AboutPage } from "@/features/about/AboutPage";
+import { useAutoUpdate } from "@/features/about/updater";
 import { InitializationPage } from "@/features/initialization/InitializationPage";
 
 const sections = [
@@ -38,6 +39,8 @@ export function App() {
   useEffect(() => {
     backend.getSettings().then(setSettings, fail);
   }, []);
+
+  useAutoUpdate(settings?.general.updates);
 
   const mode = settings?.client.mode ?? "puppet";
   useEffect(() => {

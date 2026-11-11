@@ -247,6 +247,9 @@ fn request_permission(kind: PermissionKind) -> CmdResult<SystemStatus> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // Spec 6: the UI checks, downloads and installs through these; nothing app-specific in Rust.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             get_settings,
             discover_peers,

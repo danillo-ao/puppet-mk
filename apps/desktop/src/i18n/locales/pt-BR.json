@@ -212,5 +212,21 @@
     "checkUpdatesHint": "Procura uma nova versão do Puppet MK no GitHub.",
     "autoInstall": "Instalar atualizações automaticamente",
     "autoInstallHint": "Baixa e instala novas versões sem perguntar. As permissões do macOS são mantidas."
+  },
+  "updates": {
+    "title": "Atualizações do Puppet MK",
+    "install": "Instalar e reiniciar",
+    "installingButton": "Instalando…",
+    "installingPercent": "Instalando… {{percent}}%",
+    "toastAvailable": "O Puppet MK {{version}} está disponível.",
+    "toastInstalling": "Instalando o Puppet MK {{version}}. Ele reinicia ao terminar.",
+    "status": {
+      "idle": "Procura uma versão mais nova no GitHub.",
+      "checking": "Procurando atualizações…",
+      "latest": "Você está na versão mais recente.",
+      "available": "A versão {{version}} está disponível.",
+      "installing": "Baixando e instalando a {{version}}. O Puppet MK reinicia ao terminar.",
+      "error": "Não foi possível atualizar: {{message}}"
+    }
   }
 }

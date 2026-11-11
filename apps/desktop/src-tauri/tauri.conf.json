@@ -38,7 +38,24 @@
     "macOS": {
       "minimumSystemVersion": "12.0"
     },
-    "category": "Utility"
+    "category": "Utility",
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installerHooks": "./windows/installer-hooks.nsh"
+      }
+    }
   },
-  "mainBinaryName": "puppet-mk"
+  "mainBinaryName": "puppet-mk",
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEEwRUY0QjZGMDBEMzVFQkEKUldTNlh0TUFiMHZ2b0FWaS9SMThmWWJsWHJEblZxWmFTZ3hocXdPb3VpVGNzTXlvSVJoYVJBeEsK",
+      "endpoints": [
+        "https://github.com/danillo-ao/puppet-mk-releases/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
 }

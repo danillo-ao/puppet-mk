@@ -69,6 +69,7 @@ Mach-O imports and strings of the arm64 slice. (Hopper decompilation was not ava
 | Clipboard / files | `DoClbSync`, `DoDnd` | `sync_clipboard`, `file_transfer` (200 MB) |
 | Secure input | checks `kCGSSessionSecureInputPID` | later: warn when another app holds secure input |
 | Permissions | `AXIsProcessTrustedWithOptions`, screen-capture preflight | macOS permission status (spec 5) |
+| Updates | own updater: polls a versions feed (`NextUpdate`), "New version found" dialog (`UpdateDlg`), `AutoUpdate` on by default, validates the download, `ShareMouseUpdateInstaller.app` swaps the bundle and relaunches | Tauri updater: `latest.json` on the releases repo, minisign-signed (`make updater-key`), checked at start and every 6 h, toast + About page, `auto_install` installs without asking; the swapped `.app` keeps the stable signature so TCC grants survive (spec 6) |
 
 ## Minimum for the application to work
 

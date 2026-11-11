@@ -5,6 +5,7 @@
 #   make test              Rust tests + frontend type-check/build
 #   make build             bundle for the current OS
 #   make cert              (macOS, once) create the stable self-signed signing identity
+#   make updater-key       (once) create the key that signs updates
 #   make release X.Y.Z     tag, build and publish to $(RELEASE_REPO)
 
 SHELL        := bash
@@ -14,6 +15,10 @@ RELEASE_REPO := danillo-ao/puppet-mk-releases
 DESKTOP      := apps/desktop
 SIGNING_ID   ?= Puppet MK Self-Signed
 SIGNING_DIR  := $(HOME)/.puppet-mk-signing
+UPDATER_KEY  ?= $(HOME)/.tauri/puppet-mk-updater.key
+# Key content, not path: on Windows the Git Bash path means nothing to the native Tauri CLI.
+SIGN_UPDATES  = TAURI_SIGNING_PRIVATE_KEY="$$(cat "$(UPDATER_KEY)")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+UPDATES_DIR   = target/release/updater/$(VERSION)
 
 UNAME  := $(shell uname -s)
 TRIPLE  = $(shell rustc --print host-tuple)
@@ -21,10 +26,12 @@ ifeq ($(UNAME),Darwin)
   OS := macos
   BUNDLES := app,dmg
   ARTIFACTS = target/release/bundle/dmg/*.dmg
+  UPDATE_BUNDLE = target/release/bundle/macos/*.app.tar.gz
 else ifneq (,$(findstring MINGW,$(UNAME))$(findstring MSYS,$(UNAME)))
   OS := windows
   BUNDLES := nsis
   ARTIFACTS = target/release/bundle/nsis/*.exe
+  UPDATE_BUNDLE = target/release/bundle/nsis/*_$(VERSION)_*-setup.exe
   EXE := .exe
 else
   OS := linux
@@ -38,7 +45,7 @@ ifeq (release,$(firstword $(MAKECMDGOALS)))
   endif
 endif
 
-.PHONY: install dev test sidecar build cert release guard-os
+.PHONY: install dev test sidecar build cert updater-key release guard-os
 
 install:
 	pnpm --dir $(DESKTOP) install --frozen-lockfile
@@ -63,13 +70,15 @@ guard-os:
 
 # VERSION_OVERRIDE lets `release` stamp the version without editing tracked files.
 build: guard-os install sidecar
+	@[ -f "$(UPDATER_KEY)" ] || \
+	  { echo "Updater key $(UPDATER_KEY) not found. Run 'make updater-key' once, or copy it from the other build machine." >&2; exit 1; }
 ifeq ($(OS),macos)
 	@security find-identity -v -p codesigning | grep -q "$(SIGNING_ID)" || \
 	  { echo "Signing identity '$(SIGNING_ID)' not found. Run 'make cert' once." >&2; exit 1; }
-	APPLE_SIGNING_IDENTITY="$(SIGNING_ID)" pnpm --dir $(DESKTOP) tauri build --bundles $(BUNDLES) \
+	$(SIGN_UPDATES) APPLE_SIGNING_IDENTITY="$(SIGNING_ID)" pnpm --dir $(DESKTOP) tauri build --bundles $(BUNDLES) \
 	  $(if $(VERSION_OVERRIDE),--config '{"version":"$(VERSION_OVERRIDE)"}')
 else
-	pnpm --dir $(DESKTOP) tauri build --bundles $(BUNDLES) \
+	$(SIGN_UPDATES) pnpm --dir $(DESKTOP) tauri build --bundles $(BUNDLES) \
 	  $(if $(VERSION_OVERRIDE),--config '{"version":"$(VERSION_OVERRIDE)"}')
 endif
 
@@ -88,6 +97,15 @@ cert:
 	security add-trusted-cert -p codeSign -k "$$HOME/Library/Keychains/login.keychain-db" cert.pem && \
 	rm key.pem && echo "Created '$(SIGNING_ID)'. Back up $(SIGNING_DIR)/identity.p12 (password: puppet-mk)."
 
+# Installed copies only accept updates signed with this key (its public half is
+# plugins.updater.pubkey in tauri.conf.json). Back it up and copy it to every build machine:
+# losing it means no installed copy can ever update again.
+updater-key: install
+	@if [ -f "$(UPDATER_KEY)" ]; then echo "$(UPDATER_KEY) already exists."; exit 0; fi; \
+	mkdir -p "$$(dirname "$(UPDATER_KEY)")" && \
+	pnpm --dir $(DESKTOP) tauri signer generate --ci -w "$(UPDATER_KEY)" && \
+	echo "Set plugins.updater.pubkey in $(DESKTOP)/src-tauri/tauri.conf.json to:" && cat "$(UPDATER_KEY).pub"
+
 # CLAUDE.md §5.1. Re-running for an existing version skips tagging and re-uploads (--clobber).
 release: guard-os
 	@[[ "$(VERSION)" =~ ^[0-9]+\.[0-9]+\.[0-9]+$$ ]] || { echo "usage: make release X.Y.Z" >&2; exit 1; }
@@ -105,4 +123,8 @@ release: guard-os
 	  gh release create "v$(VERSION)" -R $(RELEASE_REPO) --title "Puppet MK v$(VERSION)" \
 	    --notes "Puppet MK v$(VERSION). Source: https://github.com/$(REPO)/releases/tag/v$(VERSION)"
 	$(MAKE) build VERSION_OVERRIDE=$(VERSION)
-	gh release upload "v$(VERSION)" $(ARTIFACTS) -R $(RELEASE_REPO) --clobber
+	@# The app polls releases/latest/download/latest.json; each OS merges its entry into it (spec 6).
+	mkdir -p $(UPDATES_DIR)
+	gh release download "v$(VERSION)" -R $(RELEASE_REPO) -p latest.json -D $(UPDATES_DIR) --clobber 2>/dev/null || true
+	node scripts/updater-manifest.mjs $(VERSION) $(TRIPLE) $(RELEASE_REPO) $(UPDATES_DIR) $(UPDATE_BUNDLE)
+	gh release upload "v$(VERSION)" $(ARTIFACTS) $(UPDATES_DIR)/* -R $(RELEASE_REPO) --clobber
