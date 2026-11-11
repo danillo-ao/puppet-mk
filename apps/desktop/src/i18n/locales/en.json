@@ -6,6 +6,10 @@
     "masterTag": "Keyboard and mouse are here",
     "puppetTag": "Controlled by the master"
   },
+  "notification": {
+    "panic_title": "Cursor brought home",
+    "panic_body": "The panic key returned the keyboard and mouse to this computer."
+  },
   "tray": {
     "open": "Open Puppet MK",
     "displays": "Display Manager",
@@ -232,8 +236,8 @@
     "panicKey": "Bring the cursor home",
     "panicHint": "Press {{key}} {{count}} times in a row to return the keyboard and mouse to the master, wherever they are.",
     "panicCount": "Presses in a row",
-    "times_one": "{{count}}×",
-    "times_other": "{{count}}×",
+    "times_one": "{{count}} time",
+    "times_other": "{{count}} times",
     "updates": "Updates",
     "checkUpdates": "Check for updates",
     "checkUpdatesHint": "Looks for a new Puppet MK release on GitHub.",

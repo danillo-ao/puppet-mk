@@ -3,6 +3,7 @@
 
 #[cfg(target_os = "macos")]
 mod macos;
+pub mod locale;
 pub mod service;
 
 use std::path::PathBuf;
@@ -57,6 +58,27 @@ pub fn status() -> SystemStatus {
         #[cfg(not(target_os = "macos"))]
         permissions: Vec::new(),
     }
+}
+
+/// The bundle identifier the notifications show as (tauri.conf.json `identifier`).
+#[cfg(any(target_os = "macos", windows))]
+const APP_ID: &str = "com.puppetmk.app";
+
+/// A desktop notification under the app's name and icon. Best effort and off the calling
+/// thread: the input capture must never wait on the notification service.
+pub fn notify(title: String, body: String) {
+    std::thread::spawn(move || {
+        #[cfg(target_os = "macos")]
+        // Fails when the app is not installed (a bare `cargo run`); the default sender stays.
+        let _ = notify_rust::set_application(APP_ID);
+        let mut n = notify_rust::Notification::new();
+        n.summary(&title).body(&body).appname("Puppet MK");
+        #[cfg(windows)]
+        n.app_id(APP_ID);
+        if let Err(e) = n.show() {
+            eprintln!("notify: {e}");
+        }
+    });
 }
 
 pub fn set_launch_at_login(on: bool) -> AppResult<()> {

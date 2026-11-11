@@ -44,6 +44,8 @@ pub enum Action {
     Release(Point),
     SetCapsLock(bool),
     Send(ClientId, Msg),
+    /// The panic key brought the cursor home: tell the user (spec 9).
+    Panicked,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -222,7 +224,8 @@ impl Switcher {
                 if self.panic_hits >= count {
                     self.panic_hits = 0;
                     if self.remote.is_some() {
-                        self.go_home(None, out);
+                        self.go_home_centered(out);
+                        out.push(Action::Panicked);
                         return true;
                     }
                 }
@@ -266,7 +269,7 @@ impl Switcher {
         let i = order.iter().position(|c| c == current).unwrap_or(0);
         let next = order[(i + 1) % order.len()].clone();
         if next == self.cfg.me {
-            return self.go_home(None, out);
+            return self.go_home_centered(out);
         }
         let Some(target) = self.cfg.layout.displays.iter().find(|d| d.enabled && d.client == next).cloned() else { return };
         let b = target.bounds;
@@ -422,12 +425,12 @@ impl Switcher {
     }
 
     fn go_home(&mut self, entry: Option<Point>, out: &mut Vec<Action>) {
-        let Some(old) = self.remote.take() else { return };
-        self.returns.leave(&old.client, old.pos);
-        out.push(Action::Send(old.client, Msg::Leave));
+        if self.remote.is_none() {
+            return;
+        }
         let me = self.cfg.me.clone();
         let mine = || self.cfg.layout.displays.iter().filter(|d| d.client == me);
-        let center = mine().next().map(|d| Point { x: d.bounds.x + d.bounds.w / 2.0, y: d.bounds.y + d.bounds.h / 2.0 });
+        let center = mine().next().map(|d| center(&d.bounds));
         let p = self.returns.enter(&me, entry.or(self.last_local).or(center).unwrap_or(Point { x: 0.0, y: 0.0 }));
         // Canvas → this OS: through the local display under the point, else the first one.
         let at = mine()
@@ -442,10 +445,34 @@ impl Switcher {
                 }
             })
             .unwrap_or(p);
+        self.release(at, out);
+    }
+
+    /// Home to the middle of the main display instead of the border it left by: there the
+    /// next nudge would cross straight back to the puppet (spec 9).
+    fn go_home_centered(&mut self, out: &mut Vec<Action>) {
+        // The main display holds the OS origin on macOS and Windows.
+        let origin = Point { x: 0.0, y: 0.0 };
+        let main = self.cfg.local.iter().find(|d| inside(&d.bounds, origin, 0.0)).or(self.cfg.local.first());
+        match main.map(|d| center(&d.bounds)) {
+            Some(at) => self.release(at, out),
+            None => self.go_home(None, out),
+        }
+    }
+
+    /// Leave the puppet and show the local cursor at `at` (OS coordinates).
+    fn release(&mut self, at: Point, out: &mut Vec<Action>) {
+        let Some(old) = self.remote.take() else { return };
+        self.returns.leave(&old.client, old.pos);
+        out.push(Action::Send(old.client, Msg::Leave));
         self.edge = None;
         out.push(Action::Release(at));
         out.push(Action::SetCapsLock(self.caps));
     }
+}
+
+fn center(b: &Rect) -> Point {
+    Point { x: b.x + b.w / 2.0, y: b.y + b.h / 2.0 }
 }
 
 fn move_to(client: &ClientId, d: &Display, p: Point) -> Action {
@@ -565,7 +592,10 @@ mod tests {
         assert!(!motion(&mut s, 599.0, 80.0, 3.0, 0.0).1.is_empty());
         assert!(!key(&mut s, 0x29, true).1.iter().any(|a| matches!(a, Action::Release(_))));
         let (swallow, out) = key(&mut s, 0x29, true);
-        assert!(swallow && matches!(out[1], Action::Release(_)));
+        // Home mid-display, not on the right border it left by, and the user is told.
+        assert!(swallow);
+        assert_eq!(out[1..], [Action::Release(Point { x: 550.0, y: 100.0 }), Action::SetCapsLock(true), Action::Panicked]);
+        assert!(motion(&mut s, 550.0, 100.0, 3.0, 0.0).1.is_empty(), "a nudge stays home");
 
         // Dropping the session while remote also brings the cursor home.
         motion(&mut s, 550.0, 80.0, -3.0, 0.0);
@@ -586,6 +616,6 @@ mod tests {
         let (swallow, out) = key(&mut s, 0x11, true);
         assert!(swallow && out[0] == Action::Grab && s.is_remote());
         let (_, out) = key(&mut s, 0x11, true);
-        assert!(matches!(out[1], Action::Release(_)) && !s.is_remote());
+        assert!(out[1] == Action::Release(Point { x: 550.0, y: 100.0 }) && !s.is_remote());
     }
 }

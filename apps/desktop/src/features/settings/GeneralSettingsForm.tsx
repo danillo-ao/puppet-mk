@@ -119,7 +119,7 @@ export function GeneralSettingsForm({
           aria-label={t("general.panicCount")}
           value={general.panic.count}
           onChange={(e) => save({ ...general, panic: { ...general.panic, count: Number(e.target.value) } })}
-          className={`${select} w-24`}
+          className={`${select} w-28`}
         >
           {counts.map((n) => (
             <option key={n} value={n}>

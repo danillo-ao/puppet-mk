@@ -47,6 +47,8 @@ chacha20poly1305 = "0.10"
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 sha2 = "0.10"
 getrandom = "0.3"
+# Desktop notifications from puppet-mkd (spec 9), which has no window of its own.
+notify-rust = "4.19"
 
 # https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

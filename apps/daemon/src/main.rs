@@ -2,6 +2,10 @@
 //! closed and (once installed as launchd agent / Windows service / systemd unit) on the
 //! lock screen. The desktop app starts it; a second copy exits at once.
 
+// No console window on Windows: the login item (HKCU `Run`) starts this exe directly, and a
+// console-subsystem exe opens a cmd window there (spec 9). Logs then go nowhere on Windows.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod master;
 mod puppet;
 

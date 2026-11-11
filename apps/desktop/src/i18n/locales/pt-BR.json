@@ -6,6 +6,10 @@
     "masterTag": "Teclado e mouse estão aqui",
     "puppetTag": "Controlado pelo mestre"
   },
+  "notification": {
+    "panic_title": "Cursor de volta",
+    "panic_body": "A tecla de pânico devolveu o teclado e o mouse a este computador."
+  },
   "tray": {
     "open": "Abrir o Puppet MK",
     "displays": "Gerenciador de telas",
@@ -232,8 +236,8 @@
     "panicKey": "Trazer o cursor de volta",
     "panicHint": "Pressione {{key}} {{count}} vezes seguidas para devolver o teclado e o mouse ao master, onde quer que estejam.",
     "panicCount": "Toques seguidos",
-    "times_one": "{{count}}×",
-    "times_other": "{{count}}×",
+    "times_one": "{{count}} vez",
+    "times_other": "{{count}} vezes",
     "updates": "Atualizações",
     "checkUpdates": "Procurar atualizações",
     "checkUpdatesHint": "Procura uma nova versão do Puppet MK no GitHub.",

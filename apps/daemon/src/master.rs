@@ -25,7 +25,7 @@ use puppet_infrastructure::{
     input,
     input::keymap,
     network::session::{self, Writer},
-    system::service,
+    system::{self, locale, service},
 };
 
 use crate::{Ctx, watch};
@@ -146,6 +146,10 @@ impl Master {
                 Action::SetCapsLock(_) => {}
                 Action::Send(id, msg) => {
                     let _ = self.out.send(Out::Send(id, msg));
+                }
+                Action::Panicked => {
+                    let text = locale::strings(&locale::saved(), "notification");
+                    system::notify(locale::text(&text, "panic_title"), locale::text(&text, "panic_body"));
                 }
             }
         }

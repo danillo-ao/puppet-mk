@@ -11,7 +11,7 @@ use puppet_application::ports::SettingsRepository;
 use puppet_domain::ServiceState;
 use puppet_infrastructure::{
     persistence::TomlSettingsRepository,
-    system::{self, service},
+    system::{self, locale, service},
 };
 use serde_json::Value;
 use tauri::{
@@ -23,14 +23,9 @@ use tauri::{
 
 /// 128 px stays sharp on a 2x menu bar (22 pt).
 static ICON: LazyLock<Image<'static>> =
-    LazyLock::new(|| Image::from_bytes(include_bytes!("../icons/128x128.png")).expect("bundled icon"));
+    LazyLock::new(|| Image::from_bytes(include_bytes!("../icons/tray.png")).expect("bundled icon"));
 /// Same pace as the daemon's own settings watch.
 const POLL: Duration = Duration::from_secs(2);
-/// Same files as the window, so both say the same thing; the first is the fallback.
-const LOCALES: [(&str, &str); 2] = [
-    ("en", include_str!("../../src/i18n/locales/en.json")),
-    ("pt-BR", include_str!("../../src/i18n/locales/pt-BR.json")),
-];
 /// Menu item ids, which are also their keys under `tray` in the locale files.
 const ITEMS: [&str; 4] = ["open", "displays", "restart", "quit"];
 
@@ -43,12 +38,7 @@ struct Tray {
 }
 
 fn strings(language: &str) -> Value {
-    let json = LOCALES.iter().find(|(l, _)| *l == language).unwrap_or(&LOCALES[0]).1;
-    serde_json::from_str::<Value>(json).map(|v| v["tray"].clone()).unwrap_or_default()
-}
-
-fn text(strings: &Value, key: &str) -> String {
-    strings[key].as_str().unwrap_or(key).to_owned()
+    locale::strings(language, "tray")
 }
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
@@ -56,7 +46,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let strings = strings("en");
     let items = ITEMS
         .iter()
-        .map(|id| MenuItem::with_id(app, *id, text(&strings, id), true, None::<&str>))
+        .map(|id| MenuItem::with_id(app, *id, locale::text(&strings, id), true, None::<&str>))
         .collect::<tauri::Result<Vec<_>>>()?;
     let menu = Menu::with_items(
         app,
@@ -106,7 +96,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
                     ServiceState::Stopped => "stopped",
                 };
                 let _ = icon.set_icon(Some(badge(state)));
-                let _ = icon.set_tooltip(Some(text(&tray.text.lock().unwrap(), key)));
+                let _ = icon.set_tooltip(Some(locale::text(&tray.text.lock().unwrap(), key)));
                 *shown = Some(state);
             }
             drop(shown);
@@ -118,10 +108,12 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
 
 /// The window's language (en / pt-BR); anything else falls back to English.
 pub fn set_language(app: &AppHandle, language: &str) {
+    // puppet-mkd's notifications follow it too (spec 9).
+    locale::save(language);
     let tray = app.state::<Tray>();
     let strings = strings(language);
     for (item, id) in tray.items.iter().zip(ITEMS) {
-        let _ = item.set_text(text(&strings, id));
+        let _ = item.set_text(locale::text(&strings, id));
     }
     *tray.text.lock().unwrap() = strings;
     *tray.shown.lock().unwrap() = None;
@@ -154,8 +146,8 @@ pub fn restart() -> Result<(), String> {
     }
 }
 
-/// The app icon with a status dot in its empty bottom-right corner, ringed in white so it
-/// reads on light and dark menu bars alike.
+/// The bare logo mark (icons/tray.png; the app icon has an opaque plate) with a status dot
+/// in its empty bottom-right corner, ringed in white so it reads on light and dark menu bars.
 fn badge(state: ServiceState) -> Image<'static> {
     let color = match state {
         ServiceState::Connected => [34, 197, 94],
@@ -188,7 +180,7 @@ mod tests {
 
     #[test]
     fn every_language_has_every_tray_text() {
-        for (language, _) in LOCALES {
+        for language in locale::LANGUAGES {
             let s = strings(language);
             for key in ITEMS.iter().chain(&["connected", "running", "stopped"]) {
                 assert!(s[key].as_str().is_some_and(|t| !t.is_empty()), "{language}: tray.{key}");
