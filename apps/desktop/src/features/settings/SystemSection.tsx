@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { SectionLabel } from "@/components/layout/PageHeader";
+import { Panel } from "@/components/layout/PageHeader";
 import { SettingRow, checkbox } from "@/components/layout/SettingRow";
 import { Button } from "@/components/ui/button";
 import type { Os, SystemStatus } from "@/domain/settings";
@@ -34,8 +34,8 @@ export function SystemSection({ os }: { os: Os }) {
   const lock = status?.lock_screen;
   return (
     <>
-      <SectionLabel>{t("general.startup")}</SectionLabel>
-      <fieldset disabled={!status || pending}>
+      <fieldset disabled={!status || pending} className="min-w-0">
+        <Panel title={t("general.startup")}>
         <SettingRow htmlFor="sys-login" label={t("general.launchAtLogin")} hint={t("general.launchAtLoginHint")}>
           <input
             id="sys-login"
@@ -62,24 +62,30 @@ export function SystemSection({ os }: { os: Os }) {
             />
           )}
         </SettingRow>
+        </Panel>
       </fieldset>
 
       {os === "macos" && status && status.permissions.length > 0 && (
-        <>
-          <SectionLabel>{t("general.permissions")}</SectionLabel>
+        <Panel title={t("general.permissions")}>
           {status.permissions.map(({ kind, granted }) => (
             <SettingRow key={kind} label={t(`general.permission.${kind}`)} hint={t(`general.permission.${kind}Hint`)}>
-              <span className={cn("text-sm font-semibold", granted ? "text-ok" : "text-warn")}>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold",
+                  granted ? "border-ok/30 bg-ok/10 text-ok" : "border-warn/30 bg-warn/10 text-warn",
+                )}
+              >
+                <span aria-hidden className={cn("size-1.5 rounded-full", granted ? "bg-ok" : "bg-warn motion-safe:animate-pulse")} />
                 {t(granted ? "general.granted" : "general.notGranted")}
               </span>
               {!granted && (
-                <Button variant="outline" size="sm" disabled={pending} onClick={() => run(backend.requestPermission(kind))}>
+                <Button size="sm" disabled={pending} onClick={() => run(backend.requestPermission(kind))}>
                   {t("general.grant")}
                 </Button>
               )}
             </SettingRow>
           ))}
-        </>
+        </Panel>
       )}
     </>
   );

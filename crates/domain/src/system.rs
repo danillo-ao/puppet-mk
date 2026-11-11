@@ -25,6 +25,18 @@ pub enum LockScreen {
     Unsupported,
 }
 
+/// What the tray icon shows (spec 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ServiceState {
+    /// puppet-mkd is not running: nothing is shared.
+    Stopped,
+    /// Running, but no session with another client yet.
+    Running,
+    /// A master controls this puppet, or this master reaches at least one puppet.
+    Connected,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Permission {
     pub kind: PermissionKind,

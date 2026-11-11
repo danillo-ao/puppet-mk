@@ -2,7 +2,18 @@
   "role": {
     "master": "Mestre",
     "puppet": "Fantoche",
-    "thisMachine": "Esta máquina"
+    "thisMachine": "Esta máquina",
+    "masterTag": "Teclado e mouse estão aqui",
+    "puppetTag": "Controlado pelo mestre"
+  },
+  "tray": {
+    "open": "Abrir o Puppet MK",
+    "displays": "Gerenciador de telas",
+    "restart": "Reiniciar serviço",
+    "quit": "Sair do Puppet MK",
+    "connected": "Puppet MK — conectado",
+    "running": "Puppet MK — em execução, sem conexão",
+    "stopped": "Puppet MK — serviço parado"
   },
   "nav": {
     "clients": "Clientes",

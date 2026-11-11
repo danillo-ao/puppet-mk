@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import type { SectionProps } from "@/app/App";
-import { Page } from "@/components/layout/PageHeader";
+import { Page, Panel } from "@/components/layout/PageHeader";
+import { SettingRow, field, select } from "@/components/layout/SettingRow";
 import { Button } from "@/components/ui/button";
 import type { NetworkInterface } from "@/domain/settings";
 import { backend } from "@/infrastructure/backend";
@@ -39,54 +40,56 @@ export function NetworkPage({ settings, onSettingsChange }: SectionProps) {
     else byName.set(i.name, { name: i.name, label: i.label, detail: i.label === i.name ? i.ip : `${i.name} · ${i.ip}` });
   }
   const rows: Row[] = [{ name: null, label: t("pages.network.all"), detail: t("pages.network.allHint") }, ...byName.values()];
-  if (interfaces && selected && !byName.has(selected)) {
-    rows.push({ name: selected, label: selected, detail: t("pages.network.missing"), missing: true });
+  // While loading, keep the saved choice listed so the select still shows it.
+  if (selected && !byName.has(selected)) {
+    rows.push({ name: selected, label: selected, detail: interfaces ? t("pages.network.missing") : "", missing: !!interfaces });
   }
+  const current = rows.find((r) => r.name === selected) ?? rows[0];
 
   return (
     <Page title={t("pages.network.title")} lead={t("pages.network.lead")}>
-      <div className="flex items-end justify-between gap-4 border-t pt-5 pb-3">
-        <div>
-          <p className="font-semibold">{t("pages.network.interface")}</p>
-          <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">{t("pages.network.interfaceHint")}</p>
-        </div>
-        <Button variant="ghost" size="sm" onClick={refresh} disabled={!interfaces}>
-          <RotateCw className={cn(!interfaces && "motion-safe:animate-spin")} />
-          {t("pages.network.refresh")}
-        </Button>
-      </div>
-
-      <fieldset disabled={!settings || pending} aria-busy={!interfaces} className="grid gap-2">
-        <legend className="sr-only">{t("pages.network.interface")}</legend>
-        {rows.map((r) => (
-          <label
-            key={r.name ?? ""}
-            className={cn(
-              "flex cursor-pointer items-center gap-3.5 rounded-lg border bg-card px-4 py-3 transition-[border-color] duration-150 hover:border-input has-checked:border-role has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:cursor-default has-disabled:opacity-60",
-            )}
+      <Panel
+        action={
+          <Button variant="ghost" size="sm" onClick={refresh} disabled={!interfaces}>
+            <RotateCw className={cn(!interfaces && "motion-safe:animate-spin")} />
+            {t("pages.network.refresh")}
+          </Button>
+        }
+      >
+        <SettingRow
+          htmlFor="network-interface"
+          label={t("pages.network.interface")}
+          hint={t("pages.network.interfaceHint")}
+          extra={
+            <p
+              key={current.name ?? ""}
+              aria-live="polite"
+              className={cn(
+                "mt-2 flex items-center gap-2 text-[13px] animate-in fade-in duration-300",
+                current.missing ? "font-semibold text-warn" : current.name ? "font-mono text-role" : "text-muted-foreground",
+              )}
+            >
+              <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", current.missing ? "bg-warn" : "bg-role")} />
+              {interfaces?.length === 0 ? t("pages.network.none") : current.detail}
+            </p>
+          }
+        >
+          <select
+            id="network-interface"
+            value={selected ?? ""}
+            disabled={!settings || pending || !interfaces}
+            aria-busy={!interfaces}
+            onChange={(e) => choose(e.target.value || null)}
+            className={`${select} w-60`}
           >
-            <input
-              type="radio"
-              name="network-interface"
-              checked={selected === r.name}
-              onChange={() => choose(r.name)}
-              className="size-4 shrink-0 accent-(--role) outline-none"
-            />
-            <span className="min-w-0">
-              <span className="block truncate font-semibold">{r.label}</span>
-              <span
-                className={cn(
-                  "block truncate text-sm",
-                  r.missing ? "font-semibold text-warn" : r.name ? "font-mono text-muted-foreground" : "text-muted-foreground",
-                )}
-              >
-                {r.detail}
-              </span>
-            </span>
-          </label>
-        ))}
-        {interfaces?.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("pages.network.none")}</p>}
-      </fieldset>
+            {rows.map((r) => (
+              <option key={r.name ?? ""} value={r.name ?? ""}>
+                {r.name && r.label !== r.name ? `${r.label} (${r.name})` : r.label}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+      </Panel>
       {settings && (
         <PasswordForm key={settings.network.password} saved={settings.network.password} onSaved={onSettingsChange} />
       )}
@@ -111,26 +114,26 @@ function PasswordForm({ saved, onSaved }: { saved: string; onSaved: SectionProps
       .finally(() => setPending(false));
   };
   return (
-    <form onSubmit={submit} className="mt-8 border-t pt-5">
-      <label htmlFor="network-password" className="font-semibold">
-        {t("pages.network.password")}
-      </label>
-      <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">
-        {t(saved ? "pages.network.passwordOn" : "pages.network.passwordOff")}
-      </p>
-      <div className="mt-3 flex gap-2">
-        <input
-          id="network-password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete="new-password"
-          className="h-8 w-64 rounded-md border bg-background px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        />
-        <Button type="submit" size="sm" variant="outline" className="h-8" disabled={pending || password === saved}>
-          {t("pages.network.passwordSave")}
-        </Button>
-      </div>
-    </form>
+    <Panel>
+      <form onSubmit={submit}>
+        <SettingRow
+          htmlFor="network-password"
+          label={t("pages.network.password")}
+          hint={t(saved ? "pages.network.passwordOn" : "pages.network.passwordOff")}
+        >
+          <input
+            id="network-password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            className={`${field} w-48`}
+          />
+          <Button type="submit" className="h-8" disabled={pending || password === saved}>
+            {t("pages.network.passwordSave")}
+          </Button>
+        </SettingRow>
+      </form>
+    </Panel>
   );
 }

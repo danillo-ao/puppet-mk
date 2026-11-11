@@ -7,11 +7,12 @@ use std::{
 };
 
 use puppet_application::{AppResult, ports::SettingsRepository, session::Msg};
-use puppet_domain::{ClientId, ClientSettings, Display, Mode, Settings};
+use puppet_domain::{ClientId, ClientSettings, Display, Mode, ServiceState, Settings};
 use puppet_infrastructure::{
     clipboard, input,
     input::Injector,
     network::session::{self, Writer},
+    system::service,
 };
 
 use crate::{Ctx, watch};
@@ -78,6 +79,7 @@ impl Puppet {
         }
         eprintln!("session: controlled by {} at {from}", peer.name);
         *self.master.lock().unwrap() = Some((peer.id.clone(), w));
+        service::report(ServiceState::Connected);
         while let Ok(msg) = r.recv() {
             self.on_message(msg);
         }
@@ -85,6 +87,7 @@ impl Puppet {
         let mut master = self.master.lock().unwrap();
         if master.as_ref().is_some_and(|(id, _)| *id == peer.id) {
             *master = None;
+            service::report(ServiceState::Running);
             if let Some(i) = self.injector.lock().unwrap().as_mut() {
                 i.release_all();
             }

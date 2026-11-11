@@ -20,9 +20,13 @@ Colour is reserved for state. Never use these for decoration.
 | `--destructive` | `#ff7b6e` | `#b8322a` | Error, destructive action |
 | `--puppet` | `#6fa8ff` | `#2c62c9` | This machine is a puppet |
 
-The **role lamp** (sidebar, top-left) is a solid dot in `--role`: `--signal` on a master,
-`--puppet` on a puppet (`[data-mode]` on `<html>`). The focus ring and text selection use
-`--role` too, so the role is legible everywhere. Lamps are flat dots, no glow.
+The **role faceplate** (sidebar, top-left) is the signature: a card with a five-bar signal
+meter (`RoleMeter`), the role, the machine name and a one-line tagline. A **master** gets a
+solid `--role` gradient plate with `--role-foreground` text (it is in control); a **puppet**
+gets a dashed, tinted outline (it is controlled). The meter sweeps left→right on a master
+(transmitting) and right→left on a puppet (receiving). `--role` is `--signal` on a master and
+`--puppet` on a puppet (`[data-mode]` on `<html>`); it also drives the content hairline and
+glow, the nav indicator, switches, primary buttons, focus ring and selection.
 
 ## Surfaces
 
@@ -35,8 +39,8 @@ The **role lamp** (sidebar, top-left) is a solid dot in `--role`: `--signal` on 
 | `--foreground` | `#eceef1` | `#17181a` |
 | `--muted-foreground` | `#a7abb2` | `#55595f` |
 
-Theme follows the OS (`prefers-color-scheme`). Panels are separated by 1px seams, not shadows.
-The only shadow is a 1px offset under a selected segment.
+Theme follows the OS (`prefers-color-scheme`). Rows inside a panel are separated by 1px seams;
+panels and selected items carry soft, low shadows. The sidebar is tinted 5% toward `--role`.
 
 ## Type
 
@@ -48,10 +52,14 @@ The only shadow is a 1px offset under a selected segment.
 
 ## Layout
 
-- Shell: 236px sidebar (role lamp, machine name, role; then nav) + scrolling content.
-- Pages use `Page` (`src/components/layout/PageHeader.tsx`): title, lead, content capped at 980px.
-- Settings are rows separated by top seams: label + hint left, control right.
-- Lists of clients are tables (name, system, address, latency, state), not cards.
+- Shell: 224px sidebar (faceplate, nav with a sliding indicator, wordmark) + scrolling content
+  with a 2px role hairline pinned at the top.
+- Pages use `Page` (`src/components/layout/PageHeader.tsx`): title, lead, content capped at 860px.
+- Content is grouped in `Panel`s: an engraved mono label (and optional hint/action) above one
+  rounded card of seam-separated `SettingRow`s (label + hint left, control right).
+- Controls come from `SettingRow.tsx`: `checkbox` (drawn as a switch), `field`, `select`.
+  Pick-one-of-many settings (network interface, modifiers) are selects, not radio lists.
+- Lists of clients/profiles are rows inside a panel, with status pills.
 - Destructive actions (remove client, restart service) sit apart from other actions, outline
   until focused.
 
@@ -59,8 +67,10 @@ The only shadow is a 1px offset under a selected segment.
 
 Following Emil Kowalski's rules: no animation on keyboard-driven or high-frequency actions.
 Press feedback `scale(0.97)` at 150ms with `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`.
-Transition specific properties, never `all`. Hover colour changes 150ms. Respect
-`prefers-reduced-motion`.
+Transition specific properties, never `all`. Hover colour changes 150ms.
+Page entry: header `.rise`, then panels `.stagger` 50ms apart. The nav indicator, mode
+segment and switch thumbs slide (240–300ms). Displays snap into place after a drop. The meter
+is the only looping animation. Everything collapses under `prefers-reduced-motion`.
 
 ## States
 

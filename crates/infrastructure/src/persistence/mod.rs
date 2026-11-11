@@ -17,12 +17,16 @@ impl TomlSettingsRepository {
         Self { path }
     }
 
-    /// `~/Library/Application Support/puppet-mk/settings.toml`, `%APPDATA%\puppet-mk\…`,
-    /// `~/.config/puppet-mk/…`.
+    /// `<config_dir>/settings.toml`.
     pub fn at_default_location() -> AppResult<Self> {
-        let dir = dirs::config_dir().ok_or_else(|| AppError::Storage("no config dir".into()))?;
-        Ok(Self::new(dir.join("puppet-mk").join("settings.toml")))
+        Ok(Self::new(config_dir()?.join("settings.toml")))
     }
+}
+
+/// `~/Library/Application Support/puppet-mk`, `%APPDATA%\puppet-mk`, `~/.config/puppet-mk`.
+pub fn config_dir() -> AppResult<PathBuf> {
+    let dir = dirs::config_dir().ok_or_else(|| AppError::Storage("no config dir".into()))?;
+    Ok(dir.join("puppet-mk"))
 }
 
 impl SettingsRepository for TomlSettingsRepository {

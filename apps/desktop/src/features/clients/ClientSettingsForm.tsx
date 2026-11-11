@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { SectionLabel } from "@/components/layout/PageHeader";
-import { SettingRow, checkbox, field } from "@/components/layout/SettingRow";
+import { Panel } from "@/components/layout/PageHeader";
+import { SettingRow, checkbox, field, select } from "@/components/layout/SettingRow";
 import {
   MAX_FILE_TRANSFER_MB,
   type ClientSettings,
@@ -46,8 +46,9 @@ export function ClientSettingsForm({
   };
 
   return (
-    <fieldset disabled={pending} className="grid">
+    <fieldset disabled={pending} className="grid min-w-0 gap-6">
       <legend className="sr-only">{t("clientSettings.title")}</legend>
+      <Panel title={t("clientSettings.title")}>
       {toggles.map((key) => (
         <SettingRow
           key={key}
@@ -70,7 +71,7 @@ export function ClientSettingsForm({
                 onKeyDown={(e) => e.key === "Enter" && commitLimit()}
                 className={`${field} w-20 text-right tabular-nums`}
               />
-              <span className="mr-3 text-sm text-muted-foreground">MB</span>
+              <span className="mr-3 font-mono text-xs text-muted-foreground">MB</span>
             </>
           )}
           <input
@@ -83,10 +84,10 @@ export function ClientSettingsForm({
           />
         </SettingRow>
       ))}
+      </Panel>
 
       {settings.client.os === "macos" && (
-        <>
-          <SectionLabel>{t("clientSettings.macos")}</SectionLabel>
+        <Panel title={t("clientSettings.macos")}>
           <SettingRow htmlFor="cs-iohid" label={t("clientSettings.iohid")} hint={t("clientSettings.iohidHint")}>
             <input
               id="cs-iohid"
@@ -110,7 +111,7 @@ export function ClientSettingsForm({
                 onChange={(e) =>
                   save(behavior, { ...macos, modifier_map: { ...macos.modifier_map, [key]: e.target.value as Modifier } })
                 }
-                className={`${field} w-36`}
+                className={`${select} w-36`}
               >
                 {modifiers.map((m) => (
                   <option key={m} value={m}>
@@ -120,7 +121,7 @@ export function ClientSettingsForm({
               </select>
             </SettingRow>
           ))}
-        </>
+        </Panel>
       )}
     </fieldset>
   );

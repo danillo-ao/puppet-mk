@@ -14,7 +14,7 @@ pub use settings::{
     ClientSettings, GeneralSettings, MAX_FILE_TRANSFER_MB, MAX_PANIC_COUNT, MacosSettings, Modifier, ModifierMap,
     NetworkSettings, PanicKey, PreventSwitch, Settings, SharedSettings, Shortcuts, SwitchContext, UpdateSettings,
 };
-pub use system::{LockScreen, Permission, PermissionKind, SystemStatus};
+pub use system::{LockScreen, Permission, PermissionKind, ServiceState, SystemStatus};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DomainError {

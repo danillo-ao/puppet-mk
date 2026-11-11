@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { SectionProps } from "@/app/App";
-import { Page, SectionLabel } from "@/components/layout/PageHeader";
-import { cn } from "@/lib/utils";
+import { Page } from "@/components/layout/PageHeader";
 import { ClientSettingsForm } from "@/features/clients/ClientSettingsForm";
 import { PuppetManager } from "@/features/clients/PuppetManager";
 
@@ -14,7 +13,6 @@ export function ClientsPage({ settings, onSettingsChange }: SectionProps) {
       {settings && (
         <>
           {master && <PuppetManager settings={settings} onSettingsChange={onSettingsChange} />}
-          <SectionLabel className={cn(!master && "mt-0")}>{t("clientSettings.title")}</SectionLabel>
           <ClientSettingsForm settings={settings} onSettingsChange={onSettingsChange} />
         </>
       )}

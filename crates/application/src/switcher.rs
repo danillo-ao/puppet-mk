@@ -167,7 +167,9 @@ impl Switcher {
                 if !self.paused {
                     self.local_motion(at, dx, dy, now, env, &mut out);
                 }
-                (false, out)
+                // The move that crossed is swallowed too: on Windows letting it through puts the
+                // cursor back on the border after `grab` parked it, so every later delta is off.
+                (self.remote.is_some(), out)
             }
             Captured::Input(e) => {
                 self.track(e);
@@ -524,7 +526,8 @@ mod tests {
     fn crosses_right_tracks_the_puppet_and_comes_back() {
         let mut s = switcher();
         assert_eq!(motion(&mut s, 550.0, 80.0, 3.0, 0.0), (false, vec![]));
-        let (_, out) = motion(&mut s, 599.0, 80.0, 3.0, 0.0);
+        let (swallow, out) = motion(&mut s, 599.0, 80.0, 3.0, 0.0);
+        assert!(swallow, "the crossing move must not reach the OS");
         let p = ClientId("p".into());
         let enter = Msg::Enter { display: DisplayId("p1".into()), x: 0.0, y: 30.0, caps_lock: true };
         assert_eq!(out, vec![Action::Grab, Action::Send(p.clone(), enter)]);

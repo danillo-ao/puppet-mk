@@ -19,11 +19,12 @@ use puppet_application::{
     session::Msg,
     switcher::{Action, Config, Env, Foreground, Switcher},
 };
-use puppet_domain::{ClientId, Mode, Settings};
+use puppet_domain::{ClientId, Mode, ServiceState, Settings};
 use puppet_infrastructure::{
     clipboard, input,
     input::keymap,
     network::session::{self, Writer},
+    system::service,
 };
 
 use crate::{Ctx, watch};
@@ -180,7 +181,8 @@ impl Master {
     }
 
     fn set_connected(&self) {
-        let ids = self.links.lock().unwrap().keys().cloned().collect();
+        let ids: Vec<ClientId> = self.links.lock().unwrap().keys().cloned().collect();
+        service::report(if ids.is_empty() { ServiceState::Running } else { ServiceState::Connected });
         let actions = self.switcher.lock().unwrap().set_connected(ids);
         self.perform(actions);
     }

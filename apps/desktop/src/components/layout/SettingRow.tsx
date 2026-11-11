@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 
-export const checkbox = "size-4 shrink-0 accent-(--role) outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
-export const field =
-  "h-8 rounded-md border bg-card px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
+/** Every checkbox is an on/off setting, drawn as a switch (see `.switch` in index.css). */
+export const checkbox = "switch outline-none focus-visible:ring-3 focus-visible:ring-role/30";
+const control =
+  "h-8 rounded-lg border bg-background text-sm outline-none transition-[border-color,box-shadow] duration-150 ease-(--ease-out) hover:border-muted-foreground/40 focus-visible:border-role focus-visible:ring-3 focus-visible:ring-role/20 disabled:pointer-events-none disabled:opacity-50";
+export const field = `${control} px-2.5`;
+export const select = `${control} select cursor-pointer pr-8 pl-2.5`;
 
 /** One labelled setting: text on the left, its control on the right. */
 export function SettingRow({
@@ -20,12 +23,12 @@ export function SettingRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-8 border-t py-5">
-      <div>
-        <label htmlFor={htmlFor} className="font-semibold">
+    <div className="flex items-center justify-between gap-6 px-4 py-3 transition-colors duration-150 hover:bg-muted/30">
+      <div className="min-w-0">
+        <label htmlFor={htmlFor} className="text-[14px] font-semibold">
           {label}
         </label>
-        {hint && <p className="mt-1 max-w-[52ch] text-sm text-muted-foreground">{hint}</p>}
+        {hint && <p className="mt-0.5 max-w-[56ch] text-[13px] leading-snug text-muted-foreground">{hint}</p>}
         {extra}
       </div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>

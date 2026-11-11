@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SectionProps } from "@/app/App";
-import { Page } from "@/components/layout/PageHeader";
+import { Page, Panel } from "@/components/layout/PageHeader";
 import { SettingRow } from "@/components/layout/SettingRow";
 import type { Mode } from "@/domain/settings";
 import { useLanMaster } from "@/features/mode/useLanMaster";
@@ -23,34 +23,47 @@ export function SettingsPage({ settings, onModeChange, onSettingsChange }: Secti
   };
   return (
     <Page title={t("pages.settings.title")} lead={t("pages.settings.lead")}>
-      <SettingRow
-        label={t("pages.settings.mode")}
-        hint={t("pages.settings.modeHint")}
-        extra={
-          masterTaken && (
-            <p className="mt-1 text-sm font-semibold text-warn">{t("init.status.taken", { name: master.name })}</p>
-          )
-        }
-      >
-        <div role="radiogroup" aria-label={t("pages.settings.mode")} className="flex shrink-0 rounded-lg border bg-muted p-0.5">
-          {modes.map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={current === m}
-              disabled={!settings || pending || (m === "master" && masterTaken)}
-              onClick={() => current !== m && change(m)}
-              className={cn(
-                "rounded-md px-4 py-1.5 text-sm font-semibold text-muted-foreground transition-[color,background-color,scale] duration-150 ease-(--ease-out) active:scale-[0.97] disabled:opacity-50",
-                current === m && "bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.15)]",
-              )}
-            >
-              {t(`role.${m}`)}
-            </button>
-          ))}
-        </div>
-      </SettingRow>
+      <Panel>
+        <SettingRow
+          label={t("pages.settings.mode")}
+          hint={t("pages.settings.modeHint")}
+          extra={
+            masterTaken && (
+              <p className="mt-1 text-sm font-semibold text-warn">{t("init.status.taken", { name: master.name })}</p>
+            )
+          }
+        >
+          <div
+            role="radiogroup"
+            aria-label={t("pages.settings.mode")}
+            className="relative grid shrink-0 grid-cols-2 rounded-lg border bg-muted p-0.5"
+          >
+            {current && (
+              <span
+                aria-hidden
+                className="absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-role shadow-[0_1px_3px_rgb(0_0_0/0.2)] transition-[translate,background-color] duration-300 ease-(--ease-out)"
+                style={{ translate: current === "puppet" ? "100% 0" : "0 0" }}
+              />
+            )}
+            {modes.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={current === m}
+                disabled={!settings || pending || (m === "master" && masterTaken)}
+                onClick={() => current !== m && change(m)}
+                className={cn(
+                  "relative z-10 min-w-24 rounded-md px-4 py-1.5 text-sm font-semibold text-muted-foreground transition-[color,scale] duration-200 ease-(--ease-out) not-disabled:hover:text-foreground active:scale-[0.97] disabled:opacity-50",
+                  current === m && "text-role-foreground not-disabled:hover:text-role-foreground",
+                )}
+              >
+                {t(`role.${m}`)}
+              </button>
+            ))}
+          </div>
+        </SettingRow>
+      </Panel>
       {settings && (
         <>
           <SystemSection os={settings.client.os} />

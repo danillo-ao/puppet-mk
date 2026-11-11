@@ -1,5 +1,7 @@
 //! Composition root for the desktop UI. Commands are thin: they call application use cases.
 
+mod tray;
+
 use std::{net::ToSocketAddrs, time::Duration};
 
 use puppet_application::{AppResult, ports::SettingsRepository, use_cases};
@@ -217,6 +219,12 @@ fn request_permission(kind: PermissionKind) -> CmdResult<SystemStatus> {
     Ok(system::status())
 }
 
+/// The window's language, so the tray menu matches it (spec 7).
+#[tauri::command]
+fn set_tray_language(app: tauri::AppHandle, language: String) {
+    tray::set_language(&app, &language);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // The service does the actual sharing; make sure it runs whenever the app is opened.
@@ -228,6 +236,14 @@ pub fn run() {
         // Spec 6: the UI checks, downloads and installs through these; nothing app-specific in Rust.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .setup(|app| Ok(tray::setup(app.handle())?))
+        // Spec 7: the tray keeps the app alive; closing the window only hides it.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_settings,
             discover_peers,
@@ -251,8 +267,16 @@ pub fn run() {
             get_system_status,
             set_launch_at_login,
             set_run_on_lock_screen,
-            request_permission
+            request_permission,
+            set_tray_language
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|_app, _event| {
+            // macOS: clicking the Dock icon brings the hidden window back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                tray::show(_app, None);
+            }
+        });
 }

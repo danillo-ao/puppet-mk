@@ -2,7 +2,18 @@
   "role": {
     "master": "Master",
     "puppet": "Puppet",
-    "thisMachine": "This machine"
+    "thisMachine": "This machine",
+    "masterTag": "Keyboard and mouse are here",
+    "puppetTag": "Controlled by the master"
+  },
+  "tray": {
+    "open": "Open Puppet MK",
+    "displays": "Display Manager",
+    "restart": "Restart Service",
+    "quit": "Quit Puppet MK",
+    "connected": "Puppet MK — connected",
+    "running": "Puppet MK — running, not connected",
+    "stopped": "Puppet MK — service stopped"
   },
   "nav": {
     "clients": "Clients",

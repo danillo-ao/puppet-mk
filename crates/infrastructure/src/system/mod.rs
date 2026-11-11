@@ -3,6 +3,7 @@
 
 #[cfg(target_os = "macos")]
 mod macos;
+pub mod service;
 
 use std::path::PathBuf;
 

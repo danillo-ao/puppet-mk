@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, RotateCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState, SectionLabel } from "@/components/layout/PageHeader";
+import { EmptyState, Panel } from "@/components/layout/PageHeader";
+import { field } from "@/components/layout/SettingRow";
 import { Button } from "@/components/ui/button";
 import type { Peer, Settings } from "@/domain/settings";
 import { backend } from "@/infrastructure/backend";
@@ -42,33 +43,40 @@ export function PuppetManager({
   const available = seen?.filter((p) => p.client.mode === "puppet" && !managed.has(p.client.id)) ?? [];
 
   return (
-    <div>
-      <div className="flex items-end justify-between gap-4">
-        <SectionLabel className="mt-0">{t("puppets.title")}</SectionLabel>
-        <Button variant="ghost" size="sm" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
-          <Plus />
+    <Panel
+      title={t("puppets.title")}
+      action={
+        <Button variant="outline" size="sm" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+          <Plus className="transition-transform duration-300 ease-(--ease-out) group-aria-expanded/button:rotate-45" />
           {t("puppets.add")}
         </Button>
-      </div>
-
+      }
+    >
       {adding && (
-        <div className="mt-2 mb-4 rounded-lg border bg-card p-4">
+        <div className="bg-muted/35 p-4 animate-in fade-in slide-in-from-top-1 duration-300 ease-(--ease-out)">
           <div className="flex items-center justify-between gap-4">
-            <p className="font-semibold">{t("puppets.found")}</p>
+            <p className="text-sm font-semibold">{t("puppets.found")}</p>
             <Button variant="ghost" size="sm" onClick={scan} disabled={!seen}>
               <RotateCw className={cn(!seen && "motion-safe:animate-spin")} />
               {t("pages.network.refresh")}
             </Button>
           </div>
-          <ul aria-busy={!seen} className="mt-2 grid gap-1">
-            {!seen && <li className="text-sm text-muted-foreground">{t("puppets.scanning")}</li>}
+          <ul aria-busy={!seen} className="mt-2 grid gap-1.5">
+            {!seen && (
+              <li className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span aria-hidden className="size-1.5 rounded-full bg-role motion-safe:animate-pulse" />
+                {t("puppets.scanning")}
+              </li>
+            )}
             {seen && available.length === 0 && <li className="text-sm text-muted-foreground">{t("puppets.noneFound")}</li>}
             {available.map((p) => (
-              <li key={p.client.id} className="flex items-center justify-between gap-4 py-1">
+              <li
+                key={p.client.id}
+                className="flex items-center justify-between gap-4 rounded-lg border bg-card px-3 py-2 animate-in fade-in slide-in-from-left-1 duration-300"
+              >
                 <PeerLabel peer={p} />
                 <Button
                   size="sm"
-                  variant="outline"
                   disabled={busy !== null}
                   onClick={() => run(`add:${p.client.id}`, backend.addPuppet(p), onSettingsChange)}
                 >
@@ -84,18 +92,35 @@ export function PuppetManager({
       {settings.puppets.length === 0 ? (
         <EmptyState>{t("pages.clients.empty")}</EmptyState>
       ) : (
-        <ul className="grid gap-2">
+        <ul className="divide-y">
           {settings.puppets.map((p) => {
             const id = p.client.id;
             const up = online.has(id);
             return (
-              <li key={id} className="flex items-center gap-3.5 rounded-lg border bg-card px-4 py-3">
+              <li
+                key={id}
+                className={cn(
+                  "flex items-center gap-3 px-4 py-2.5 transition-[background-color,opacity] duration-200 hover:bg-muted/30",
+                  seen && !up && "opacity-70",
+                )}
+              >
                 <span
                   aria-hidden
-                  className={cn("size-2.5 shrink-0 rounded-full", seen && up ? "bg-ok" : "bg-muted-foreground/40")}
-                />
+                  className="grid size-9 shrink-0 place-items-center rounded-lg bg-(--puppet)/12 text-sm font-extrabold text-(--puppet) uppercase"
+                >
+                  {p.client.name.slice(0, 1)}
+                </span>
                 <PeerLabel peer={p} className="min-w-0 flex-1" />
-                <span className={cn("text-sm", up ? "text-ok" : "text-muted-foreground")}>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold",
+                    seen && up ? "border-ok/30 bg-ok/10 text-ok" : "text-muted-foreground",
+                  )}
+                >
+                  <span aria-hidden className="relative flex size-1.5">
+                    {seen && up && <span className="absolute inset-0 rounded-full bg-ok motion-safe:animate-ping" />}
+                    <span className={cn("relative size-1.5 rounded-full", seen && up ? "bg-ok" : "bg-muted-foreground/50")} />
+                  </span>
                   {!seen ? t("puppets.checking") : up ? t("puppets.online") : t("puppets.offline")}
                 </span>
                 <Button
@@ -114,6 +139,7 @@ export function PuppetManager({
                 <Button
                   size="icon-sm"
                   variant="ghost"
+                  className="hover:bg-destructive/10 hover:text-destructive"
                   aria-label={t("puppets.remove", { name: p.client.name })}
                   title={t("puppets.remove", { name: p.client.name })}
                   disabled={busy !== null}
@@ -126,7 +152,7 @@ export function PuppetManager({
           })}
         </ul>
       )}
-    </div>
+    </Panel>
   );
 }
 
@@ -134,8 +160,8 @@ function PeerLabel({ peer, className }: { peer: Peer; className?: string }) {
   const { t } = useTranslation();
   return (
     <span className={cn("min-w-0", className)}>
-      <span className="block truncate font-semibold">{peer.client.name}</span>
-      <span className="block truncate font-mono text-sm text-muted-foreground">
+      <span className="block truncate text-sm font-semibold">{peer.client.name}</span>
+      <span className="block truncate font-mono text-xs text-muted-foreground">
         {t(`os.${peer.client.os}`)} · {peer.address}
       </span>
     </span>
@@ -171,10 +197,10 @@ function ManualAdd({ disabled, onAdded }: { disabled: boolean; onAdded: (s: Sett
 
   return (
     <form onSubmit={submit} className="mt-4 border-t pt-4">
-      <label htmlFor="puppet-address" className="font-semibold">
+      <label htmlFor="puppet-address" className="text-sm font-semibold">
         {t("puppets.manual")}
       </label>
-      <p className="mt-1 text-sm text-muted-foreground">{t("puppets.manualHint")}</p>
+      <p className="mt-0.5 text-[13px] text-muted-foreground">{t("puppets.manualHint")}</p>
       <div className="mt-3 flex gap-2">
         <input
           id="puppet-address"
@@ -185,14 +211,14 @@ function ManualAdd({ disabled, onAdded }: { disabled: boolean; onAdded: (s: Sett
           spellCheck={false}
           aria-invalid={notFound !== null}
           aria-describedby={notFound ? "puppet-address-error" : undefined}
-          className="h-8 w-64 rounded-md border bg-background px-2.5 font-mono text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-warn"
+          className={`${field} w-64 font-mono aria-invalid:border-warn`}
         />
-        <Button type="submit" size="sm" variant="outline" className="h-8" disabled={disabled || pending || !address.trim()}>
+        <Button type="submit" className="h-8" disabled={disabled || pending || !address.trim()}>
           {pending ? t("puppets.probing") : t("puppets.addThis")}
         </Button>
       </div>
       {notFound && (
-        <p id="puppet-address-error" role="alert" className="mt-2 text-sm font-semibold text-warn">
+        <p id="puppet-address-error" role="alert" className="mt-2 text-sm font-semibold text-warn animate-in fade-in slide-in-from-top-1">
           {t("puppets.notFound", { address: notFound })}
         </p>
       )}

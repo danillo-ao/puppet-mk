@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { SectionLabel } from "@/components/layout/PageHeader";
-import { SettingRow, checkbox, field } from "@/components/layout/SettingRow";
+import { Panel } from "@/components/layout/PageHeader";
+import { SettingRow, checkbox, select } from "@/components/layout/SettingRow";
 import {
   MAX_PANIC_COUNT,
   type GeneralSettings,
@@ -52,10 +52,10 @@ export function GeneralSettingsForm({
   const modLabel = (m: Modifier) => t(`general.modifier.${m}${client.os === "macos" ? "" : "Pc"}`);
 
   return (
-    <fieldset disabled={pending} className="grid">
+    <fieldset disabled={pending} className="grid min-w-0 gap-6">
       <legend className="sr-only">{t("pages.settings.title")}</legend>
 
-      <SectionLabel>{t("general.preventSwitch")}</SectionLabel>
+      <Panel title={t("general.preventSwitch")}>
       {prevent.map((key) => (
         <SettingRow key={key} htmlFor={`ps-${key}`} label={t(`general.prevent.${key}`)} hint={t(`general.prevent.${key}Hint`)}>
           <input
@@ -73,7 +73,7 @@ export function GeneralSettingsForm({
           id="ps-hold"
           value={general.prevent_switch.hold_modifier ?? ""}
           onChange={(e) => setPrevent({ hold_modifier: (e.target.value || null) as Modifier | null })}
-          className={`${field} w-40`}
+          className={`${select} w-40`}
         >
           <option value="">{t("general.prevent.always")}</option>
           {holdModifiers.map((m) => (
@@ -84,7 +84,9 @@ export function GeneralSettingsForm({
         </select>
       </SettingRow>
 
-      <SectionLabel>{t("general.shortcuts")}</SectionLabel>
+      </Panel>
+
+      <Panel title={t("general.shortcuts")}>
       {shortcuts.map((key) => (
         <SettingRow key={key} htmlFor={`sc-${key}`} label={t(`general.shortcut.${key}`)} hint={t(`general.shortcut.${key}Hint`)}>
           <KeyRecorder
@@ -98,7 +100,9 @@ export function GeneralSettingsForm({
         </SettingRow>
       ))}
 
-      <SectionLabel>{t("general.panic")}</SectionLabel>
+      </Panel>
+
+      <Panel title={t("general.panic")}>
       <SettingRow
         htmlFor="panic-key"
         label={t("general.panicKey")}
@@ -115,7 +119,7 @@ export function GeneralSettingsForm({
           aria-label={t("general.panicCount")}
           value={general.panic.count}
           onChange={(e) => save({ ...general, panic: { ...general.panic, count: Number(e.target.value) } })}
-          className={`${field} w-20`}
+          className={`${select} w-24`}
         >
           {counts.map((n) => (
             <option key={n} value={n}>
@@ -125,7 +129,9 @@ export function GeneralSettingsForm({
         </select>
       </SettingRow>
 
-      <SectionLabel>{t("general.updates")}</SectionLabel>
+      </Panel>
+
+      <Panel title={t("general.updates")}>
       <SettingRow htmlFor="up-check" label={t("general.checkUpdates")} hint={t("general.checkUpdatesHint")}>
         <input
           id="up-check"
@@ -147,6 +153,7 @@ export function GeneralSettingsForm({
           className={checkbox}
         />
       </SettingRow>
+      </Panel>
     </fieldset>
   );
 }

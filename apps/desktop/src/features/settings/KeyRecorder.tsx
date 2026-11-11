@@ -77,15 +77,21 @@ export function KeyRecorder({
         onKeyDown={key}
         onBlur={stop}
         className={cn(
-          "flex h-8 min-w-36 items-center justify-center gap-1 rounded-md border bg-card px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
-          recording && "border-role text-role",
+          "flex h-8 min-w-36 items-center justify-center gap-1 rounded-lg border bg-background px-2 text-sm outline-none transition-[border-color,box-shadow,color] duration-150 ease-(--ease-out) hover:border-muted-foreground/40 focus-visible:border-role focus-visible:ring-3 focus-visible:ring-role/20 disabled:opacity-50",
+          recording && "border-role text-role ring-3 ring-role/20",
         )}
       >
         {recording ? (
-          needsModifier ? t("general.needsModifier") : t("general.pressKeys")
+          <>
+            <span aria-hidden className="mr-1 size-1.5 rounded-full bg-role motion-safe:animate-pulse" />
+            {needsModifier ? t("general.needsModifier") : t("general.pressKeys")}
+          </>
         ) : value ? (
           keyParts(value, os).map((p, i) => (
-            <kbd key={i} className="rounded border bg-muted px-1.5 font-mono text-xs leading-5">
+            <kbd
+              key={i}
+              className="min-w-5 rounded-md border border-b-2 bg-muted px-1.5 text-center font-mono text-[11px] leading-[18px] font-semibold animate-in fade-in zoom-in-90 duration-200"
+            >
               {p}
             </kbd>
           ))

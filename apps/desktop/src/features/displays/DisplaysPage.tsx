@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { RotateCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { SectionProps } from "@/app/App";
-import { EmptyState, Page, SectionLabel } from "@/components/layout/PageHeader";
-import { SettingRow, checkbox } from "@/components/layout/SettingRow";
+import { EmptyState, Page, Panel } from "@/components/layout/PageHeader";
+import { SettingRow, checkbox, field } from "@/components/layout/SettingRow";
 import { Button } from "@/components/ui/button";
 import type { Display, DisplaySettings, Settings } from "@/domain/settings";
 import { backend } from "@/infrastructure/backend";
@@ -46,37 +46,41 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
 
   return (
     <Page title={t("pages.displays.title")} lead={t("pages.displays.lead")}>
-      <div className="flex items-end justify-between gap-4 pb-3">
-        <p className="max-w-[60ch] text-sm text-muted-foreground">
-          {settings.active_profile
+      <Panel
+        title={t("displays.canvas")}
+        hint={
+          settings.active_profile
             ? t("displays.activeProfile", { name: settings.active_profile })
-            : t("displays.arrangeHint")}
-        </p>
-        <Button variant="ghost" size="sm" onClick={refresh} disabled={scanning}>
-          <RotateCw className={cn(scanning && "motion-safe:animate-spin")} />
-          {t("pages.network.refresh")}
-        </Button>
-      </div>
+            : t("displays.arrangeHint")
+        }
+        action={
+          <Button variant="ghost" size="sm" onClick={refresh} disabled={scanning}>
+            <RotateCw className={cn(scanning && "motion-safe:animate-spin")} />
+            {t("pages.network.refresh")}
+          </Button>
+        }
+      >
+        {displays.length === 0 ? (
+          <EmptyState>{scanning ? t("displays.reading") : t("pages.displays.empty")}</EmptyState>
+        ) : (
+          <div className="p-2">
+            <Arrangement
+              displays={displays}
+              localClient={settings.client.id}
+              owner={owner}
+              disabled={pending}
+              onMove={(id, x, y) => run(backend.moveDisplay(id, x, y))}
+            />
+          </div>
+        )}
+        {!scanning && displays.length > 0 && remote.length === 0 && (
+          <p className="px-4 py-2.5 text-[13px] text-muted-foreground">{t("pages.displays.empty")}</p>
+        )}
+      </Panel>
 
-      {displays.length === 0 ? (
-        <EmptyState>{scanning ? t("displays.reading") : t("pages.displays.empty")}</EmptyState>
-      ) : (
-        <Arrangement
-          displays={displays}
-          localClient={settings.client.id}
-          owner={owner}
-          disabled={pending}
-          onMove={(id, x, y) => run(backend.moveDisplay(id, x, y))}
-        />
-      )}
-      {!scanning && displays.length > 0 && remote.length === 0 && (
-        <p className="mt-3 text-sm text-muted-foreground">{t("pages.displays.empty")}</p>
-      )}
-
-      <fieldset disabled={pending}>
+      <fieldset disabled={pending} className="grid min-w-0 gap-6">
         {master && remote.length > 0 && (
-          <>
-            <SectionLabel>{t("displays.useTitle")}</SectionLabel>
+          <Panel title={t("displays.useTitle")}>
             {remote.map((d) => (
               <SettingRow
                 key={d.id}
@@ -93,21 +97,22 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
                 />
               </SettingRow>
             ))}
-          </>
+          </Panel>
         )}
 
-        <SectionLabel>{t("displays.switching")}</SectionLabel>
-        {options.map((key) => (
-          <SettingRow key={key} htmlFor={`ds-${key}`} label={t(`displays.${key}`)} hint={t(`displays.${key}Hint`)}>
-            <input
-              id={`ds-${key}`}
-              type="checkbox"
-              checked={settings.display_settings[key]}
-              onChange={(e) => setOption({ [key]: e.target.checked })}
-              className={checkbox}
-            />
-          </SettingRow>
-        ))}
+        <Panel title={t("displays.switching")}>
+          {options.map((key) => (
+            <SettingRow key={key} htmlFor={`ds-${key}`} label={t(`displays.${key}`)} hint={t(`displays.${key}Hint`)}>
+              <input
+                id={`ds-${key}`}
+                type="checkbox"
+                checked={settings.display_settings[key]}
+                onChange={(e) => setOption({ [key]: e.target.checked })}
+                className={checkbox}
+              />
+            </SettingRow>
+          ))}
+        </Panel>
       </fieldset>
 
       {master && <Profiles settings={settings} disabled={pending} run={run} />}
@@ -194,7 +199,7 @@ function Arrangement({
       ref={ref}
       role="group"
       aria-label={t("displays.canvas")}
-      className="relative overflow-hidden rounded-lg border bg-sidebar"
+      className="relative overflow-hidden rounded-lg bg-muted/40 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[14px_14px]"
       style={{ height: CANVAS_H }}
     >
       {width > 0 &&
@@ -215,10 +220,13 @@ function Arrangement({
               aria-label={t("displays.boxLabel", { name: d.name, owner: owner(d), size: native })}
               title={t("displays.info", { name: d.name, size: native, scale: Math.round(d.scale * 100), owner: owner(d) })}
               className={cn(
-                "absolute flex cursor-grab touch-none flex-col items-start justify-end overflow-hidden rounded-[3px] border-2 bg-card p-2 text-left outline-none select-none active:cursor-grabbing focus-visible:ring-3 focus-visible:ring-ring/50",
-                local ? "border-role" : "border-input",
+                "absolute flex cursor-grab touch-none flex-col items-start justify-end overflow-hidden rounded-md border-2 p-2 text-left shadow-[0_2px_8px_-2px_rgb(0_0_0/0.18)] outline-none select-none active:cursor-grabbing focus-visible:ring-3 focus-visible:ring-role/30",
+                // Snap back into place after a drop; follow the pointer 1:1 while dragging.
+                preview?.id === d.id
+                  ? "z-10 scale-[1.02] shadow-[0_12px_28px_-8px_rgb(0_0_0/0.35)]"
+                  : "transition-[left,top,scale,box-shadow] duration-300 ease-(--ease-out) hover:shadow-[0_6px_16px_-6px_rgb(0_0_0/0.3)]",
+                local ? "border-role bg-[color-mix(in_srgb,var(--card),var(--role)_10%)]" : "border-input bg-card",
                 !d.enabled && "border-dashed opacity-50",
-                preview?.id === d.id && "z-10",
               )}
               style={{
                 left: at.x * fit.k + fit.ox,
@@ -227,6 +235,8 @@ function Arrangement({
                 height: d.bounds.h * fit.k,
               }}
             >
+              {/* Menu-bar strip: role colour on this machine's screens. */}
+              <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1.5", local ? "bg-role/70" : "bg-input/70")} />
               <span className="w-full truncate text-xs font-semibold">{d.name}</span>
               <span className="w-full truncate text-[11px] text-muted-foreground">{owner(d)}</span>
               <span className="w-full truncate font-mono text-[11px] text-muted-foreground tabular-nums">{native}</span>
@@ -255,26 +265,28 @@ function Profiles({
   const exists = settings.profiles.some((p) => p.name === name.trim());
 
   return (
-    <>
-      <SectionLabel>{t("displays.profiles")}</SectionLabel>
-      <p className="mb-3 max-w-[68ch] text-sm text-muted-foreground">{t("displays.profilesHint")}</p>
+    <Panel title={t("displays.profiles")} hint={t("displays.profilesHint")}>
       {settings.profiles.length > 0 && (
-        <ul className="mb-4 grid gap-2">
+        <ul className="divide-y">
           {settings.profiles.map((p) => {
             const active = p.name === settings.active_profile;
             return (
               <li
                 key={p.name}
-                className={cn("flex items-center gap-3.5 rounded-lg border bg-card px-4 py-2.5", active && "border-role")}
+                className={cn(
+                  "relative flex items-center gap-3 px-4 py-2.5 transition-colors duration-200",
+                  active ? "bg-role/6" : "hover:bg-muted/30",
+                )}
               >
+                {active && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-role" />}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{p.name}</span>
-                  <span className="block text-sm text-muted-foreground">
+                  <span className="block truncate text-sm font-semibold">{p.name}</span>
+                  <span className="block font-mono text-xs text-muted-foreground">
                     {t("displays.profileCount", { count: p.layout.displays.length })}
                   </span>
                 </span>
                 {active ? (
-                  <span className="text-sm font-semibold text-role">{t("displays.active")}</span>
+                  <span className="rounded-full bg-role/12 px-2 py-0.5 text-xs font-semibold text-role">{t("displays.active")}</span>
                 ) : (
                   <Button size="sm" variant="outline" disabled={disabled} onClick={() => run(backend.activateProfile(p.name))}>
                     {t("displays.activate")}
@@ -283,6 +295,7 @@ function Profiles({
                 <Button
                   size="icon-sm"
                   variant="ghost"
+                  className="hover:bg-destructive/10 hover:text-destructive"
                   aria-label={t("displays.deleteProfile", { name: p.name })}
                   title={t("displays.deleteProfile", { name: p.name })}
                   disabled={disabled}
@@ -295,7 +308,7 @@ function Profiles({
           })}
         </ul>
       )}
-      <form onSubmit={save} className="flex gap-2">
+      <form onSubmit={save} className="flex gap-2 bg-muted/25 px-4 py-3">
         <label htmlFor="profile-name" className="sr-only">
           {t("displays.profileName")}
         </label>
@@ -305,12 +318,12 @@ function Profiles({
           onChange={(e) => setName(e.target.value)}
           placeholder={t("displays.profileName")}
           autoComplete="off"
-          className="h-8 w-64 rounded-md border bg-background px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className={`${field} min-w-0 flex-1`}
         />
-        <Button type="submit" size="sm" variant="outline" className="h-8" disabled={disabled || !name.trim()}>
+        <Button type="submit" className="h-8" disabled={disabled || !name.trim()}>
           {exists ? t("displays.overwrite") : t("displays.saveProfile")}
         </Button>
       </form>
-    </>
+    </Panel>
   );
 }

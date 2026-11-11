@@ -30,6 +30,8 @@ export const backend = {
   addPuppetByAddress: (address: string) => invoke<Settings | null>("add_puppet_by_address", { address }),
   removePuppet: (id: string) => invoke<Settings>("remove_puppet", { id }),
   restartPuppet: (id: string) => invoke<void>("restart_puppet", { id }),
+  // The tray menu reads the same locale files; this tells it which one.
+  setTrayLanguage: (language: string) => invoke<void>("set_tray_language", { language }),
   // ~2.5 s: reads this machine's monitors, then listens for the others' beacons.
   refreshDisplays: () => invoke<Settings>("refresh_displays"),
   // The backend snaps the display flush to its nearest neighbour.

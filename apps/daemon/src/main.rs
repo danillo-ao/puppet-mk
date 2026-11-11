@@ -18,8 +18,8 @@ use puppet_application::{
     AppResult,
     ports::{Discovery, Heard, SettingsRepository, Signal},
 };
-use puppet_domain::{ClientId, Mode, Peer, Settings, SharedSettings, client::accepts_command_from};
-use puppet_infrastructure::{input, network::UdpDiscovery, persistence::TomlSettingsRepository};
+use puppet_domain::{ClientId, Mode, Peer, ServiceState, Settings, SharedSettings, client::accepts_command_from};
+use puppet_infrastructure::{input, network::UdpDiscovery, persistence::TomlSettingsRepository, system::service};
 
 const POLL: Duration = Duration::from_secs(2);
 
@@ -64,6 +64,9 @@ fn run() -> AppResult<()> {
         eprintln!("puppet-mkd: already running");
         return Ok(());
     };
+    service::report(ServiceState::Running);
+    // A request left from before this start is already served by it.
+    service::take_restart_request();
     let me = &settings.client;
     eprintln!("puppet-mkd {} — {} ({:?}, {:?})", env!("CARGO_PKG_VERSION"), me.name, me.mode, me.os);
 
@@ -141,7 +144,7 @@ fn discover(ctx: &Ctx, discovery: &UdpDiscovery, discoverable: bool) {
 }
 
 /// Every `POLL`: restart when the mode, network settings or the binary itself (an update)
-/// changed; refresh the layout from this machine's monitors and the beacons; when the synced
+/// changed, or the app's tray asked to; refresh the layout from this machine's monitors and the beacons; when the synced
 /// part changed here (UI edit, new monitor), bump its version and hand it to `changed` to send.
 pub fn watch(ctx: &Ctx, started: &Settings, mut changed: impl FnMut(&Settings, Option<(u64, SharedSettings)>)) -> ! {
     let binary = exe_time();
@@ -149,6 +152,10 @@ pub fn watch(ctx: &Ctx, started: &Settings, mut changed: impl FnMut(&Settings, O
         thread::sleep(POLL);
         if exe_time() != binary {
             eprintln!("puppet-mkd was updated, restarting");
+            restart();
+        }
+        if service::take_restart_request() {
+            eprintln!("restart requested from the app");
             restart();
         }
         let Ok(mut s) = ctx.repo.load() else { continue };
