@@ -35,12 +35,12 @@ TRIPLE  = $(shell rustc --print host-tuple)
 ifeq ($(UNAME),Darwin)
   PLATFORM := macos
   BUNDLES := app,dmg
-  ARTIFACTS = target/release/bundle/dmg/*.dmg
+  ARTIFACTS = target/release/bundle/dmg/*_$(VERSION)_*.dmg
   UPDATE_BUNDLE = target/release/bundle/macos/*.app.tar.gz
 else ifeq ($(UNAME),Windows)
   PLATFORM := windows
   BUNDLES := nsis
-  ARTIFACTS = target/release/bundle/nsis/*.exe
+  ARTIFACTS = target/release/bundle/nsis/*_$(VERSION)_*-setup.exe
   UPDATE_BUNDLE = target/release/bundle/nsis/*_$(VERSION)_*-setup.exe
   EXE := .exe
 else
