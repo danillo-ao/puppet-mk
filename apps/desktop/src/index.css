@@ -92,8 +92,8 @@
     --signal: #c2530a;
     --ok: #1f8a4c;
     --warn: #9a6200;
-    --puppet: #2c62c9;
-    --master: #c81e45;
+    --puppet: #03588c;
+    --master: #f23847;
     --role: var(--puppet);
     --role-foreground: #ffffff;
 }
@@ -129,8 +129,7 @@
     --signal: #ff7a1a;
     --ok: #5fcf80;
     --warn: #f0b35a;
-    --puppet: #6fa8ff;
-    --master: #ff5a78;
+    --puppet: #4fa3d9;
     --role-foreground: #141517;
   }
 }

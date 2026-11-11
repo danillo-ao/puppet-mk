@@ -18,8 +18,8 @@ Colour is reserved for state. Never use these for decoration.
 | `--ok` | `#5fcf80` | `#1f8a4c` | Connected / healthy |
 | `--warn` | `#f0b35a` | `#9a6200` | Needs attention (missing permission, degraded) |
 | `--destructive` | `#ff7b6e` | `#b8322a` | Error, destructive action |
-| `--puppet` | `#6fa8ff` | `#2c62c9` | This machine is a puppet |
-| `--master` | `#ff5a78` | `#c81e45` | This machine is the master (crimson, spec 8; kept apart from `--destructive`) |
+| `--puppet` | `#4fa3d9` | `#03588c` | This machine is a puppet |
+| `--master` | `#f23847` | `#f23847` | This machine is the master (crimson, spec 8; kept apart from `--destructive`) |
 
 The **role faceplate** (sidebar, top-left) is the signature: a card with a five-bar signal
 meter (`RoleMeter`), the role, the machine name and a one-line tagline. A **master** gets a
