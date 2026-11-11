@@ -1,0 +1,103 @@
+import { useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Os } from "@/domain/settings";
+import { cn } from "@/lib/utils";
+
+// Canonical order, mirrored by the domain's shortcut validation.
+const MODS = [
+  ["Ctrl", "ctrlKey"],
+  ["Alt", "altKey"],
+  ["Shift", "shiftKey"],
+  ["Meta", "metaKey"],
+] as const;
+const MOD_CODES = /^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/;
+
+const macSymbols: Record<string, string> = { Ctrl: "⌃", Alt: "⌥", Shift: "⇧", Meta: "⌘" };
+const arrows: Record<string, string> = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
+
+/** "Ctrl+Alt+KeyN" → ["⌃", "⌥", "N"] on macOS, ["Ctrl", "Alt", "N"] elsewhere. */
+export function keyParts(accel: string, os: Os): string[] {
+  return accel.split("+").map((p) => {
+    if (p === "Meta") return os === "macos" ? "⌘" : os === "windows" ? "Win" : "Super";
+    if (os === "macos" && macSymbols[p]) return macSymbols[p];
+    return arrows[p] ?? p.replace(/^(Key|Digit)/, "");
+  });
+}
+
+/**
+ * Click, then press the keys. `withModifier` (shortcuts) waits until a modifier is held with
+ * the key; without it (panic key) the first key wins, Escape included.
+ */
+export function KeyRecorder({
+  id,
+  value,
+  os,
+  withModifier,
+  onChange,
+  onClear,
+}: {
+  id: string;
+  value: string | null;
+  os: Os;
+  withModifier: boolean;
+  onChange: (accel: string) => void;
+  /** Shown only when set: shortcuts can be turned off, the panic key cannot. */
+  onClear?: () => void;
+}) {
+  const { t } = useTranslation();
+  const [recording, setRecording] = useState(false);
+  const [needsModifier, setNeedsModifier] = useState(false);
+
+  const stop = () => {
+    setRecording(false);
+    setNeedsModifier(false);
+  };
+  const key = (e: KeyboardEvent) => {
+    if (!recording) return;
+    e.preventDefault();
+    if (MOD_CODES.test(e.code)) return;
+    const mods = MODS.filter(([, flag]) => e[flag]).map(([name]) => name);
+    if (withModifier && mods.length === 0) {
+      if (e.code === "Escape") return stop();
+      return setNeedsModifier(true);
+    }
+    onChange(withModifier ? [...mods, e.code].join("+") : e.code);
+    stop();
+  };
+
+  return (
+    <div className="flex items-center gap-1">
+      <button
+        id={id}
+        type="button"
+        aria-live="polite"
+        onClick={() => setRecording(true)}
+        onKeyDown={key}
+        onBlur={stop}
+        className={cn(
+          "flex h-8 min-w-36 items-center justify-center gap-1 rounded-md border bg-card px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
+          recording && "border-role text-role",
+        )}
+      >
+        {recording ? (
+          needsModifier ? t("general.needsModifier") : t("general.pressKeys")
+        ) : value ? (
+          keyParts(value, os).map((p, i) => (
+            <kbd key={i} className="rounded border bg-muted px-1.5 font-mono text-xs leading-5">
+              {p}
+            </kbd>
+          ))
+        ) : (
+          <span className="text-muted-foreground">{t("general.notSet")}</span>
+        )}
+      </button>
+      {onClear && value && !recording && (
+        <Button variant="ghost" size="icon-sm" aria-label={t("general.clear")} onClick={onClear}>
+          <X />
+        </Button>
+      )}
+    </div>
+  );
+}

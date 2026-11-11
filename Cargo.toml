@@ -26,6 +26,8 @@ gethostname = "1"
 socket2 = { version = "0.6", features = ["all"] }
 if-addrs = "0.15"
 system-configuration = "0.7"
+auto-launch = "0.6"
+core-foundation = "0.10"
 
 # https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

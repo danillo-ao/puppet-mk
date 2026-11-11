@@ -5,13 +5,16 @@ pub mod client;
 pub mod display;
 pub mod network;
 pub mod settings;
+pub mod system;
 
 pub use client::{Client, ClientId, Mode, Os};
 pub use display::{Display, DisplayId, DisplaySettings, Edge, Layout, Point, Profile, Rect, ReturnPoints};
 pub use network::{NetworkInterface, Peer, allowed_interfaces};
 pub use settings::{
-    ClientSettings, GeneralSettings, MAX_FILE_TRANSFER_MB, MacosSettings, Modifier, ModifierMap, NetworkSettings, Settings,
+    ClientSettings, GeneralSettings, MAX_FILE_TRANSFER_MB, MAX_PANIC_COUNT, MacosSettings, Modifier, ModifierMap,
+    NetworkSettings, PanicKey, PreventSwitch, Settings, Shortcuts, UpdateSettings,
 };
+pub use system::{LockScreen, Permission, PermissionKind, SystemStatus};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DomainError {
@@ -35,4 +38,12 @@ pub enum DomainError {
     ProfileName,
     #[error("that profile does not exist")]
     UnknownProfile,
+    #[error("{0} is not a valid shortcut: it needs at least one modifier and one key")]
+    Shortcut(String),
+    #[error("{0} is already used by another shortcut")]
+    ShortcutInUse(String),
+    #[error("the panic key must be a single key")]
+    PanicKey,
+    #[error("the panic key must be pressed between 1 and {0} times")]
+    PanicCount(u8),
 }

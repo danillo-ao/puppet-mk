@@ -141,5 +141,76 @@
     "profileName": "Profile name",
     "saveProfile": "Save current layout",
     "overwrite": "Replace profile"
+  },
+  "general": {
+    "startup": "Startup",
+    "launchAtLogin": "Start with the computer",
+    "launchAtLoginHint": "The Puppet MK service starts when you log in, so sharing works without opening this window.",
+    "lockScreen": "Work on the lock screen",
+    "lockScreenHint": {
+      "on": "The master can type your password on the lock and login screen. Asks for an administrator password to change.",
+      "off": "Turn on to let the master type your password on the lock and login screen. Asks for an administrator password.",
+      "always": "Always on: the service keeps running while the screen is locked.",
+      "unsupported": "Not available on this system yet."
+    },
+    "permissions": "macOS permissions",
+    "permission": {
+      "accessibility": "Accessibility",
+      "accessibilityHint": "Required to control this Mac: moving the cursor, clicking and typing.",
+      "input_monitoring": "Input Monitoring",
+      "input_monitoringHint": "Required on the master to read the keyboard and mouse and send them to the puppets."
+    },
+    "granted": "Granted",
+    "notGranted": "Not granted",
+    "grant": "Grant",
+    "preventSwitch": "Prevent switching",
+    "prevent": {
+      "in_corners": "In screen corners",
+      "in_cornersHint": "The cursor stays on this computer when it reaches a corner, so hot corners and menus keep working.",
+      "in_full_screen": "In full-screen apps",
+      "in_full_screenHint": "Games and presentations keep the cursor.",
+      "in_maximized": "In maximized windows",
+      "in_maximizedHint": "Scroll bars and window edges stay reachable.",
+      "while_mouse_pressed": "While a mouse button is held",
+      "while_mouse_pressedHint": "A drag never jumps to another computer mid-way.",
+      "double_tap_override": "Double tap the border to switch anyway",
+      "double_tap_overrideHint": "Push the cursor against the border twice in a row to cross even when a rule above blocks it.",
+      "hold_modifier": "Switch only while holding",
+      "hold_modifierHint": "The cursor crosses to another computer only while this key is held.",
+      "always": "Always switch"
+    },
+    "modifier": {
+      "command": "Command (⌘)",
+      "control": "Control (⌃)",
+      "option": "Option (⌥)",
+      "shift": "Shift (⇧)",
+      "commandPc": "Windows key",
+      "controlPc": "Ctrl",
+      "optionPc": "Alt",
+      "shiftPc": "Shift"
+    },
+    "shortcuts": "Keyboard shortcuts",
+    "shortcut": {
+      "next_display": "Jump to the next screen",
+      "next_displayHint": "Moves the cursor to the next computer's screen without reaching the border.",
+      "pause_sharing": "Pause sharing",
+      "pause_sharingHint": "Keeps the keyboard and mouse on this computer until you press it again."
+    },
+    "shortcutTaken": "That shortcut is already used for “{{name}}”.",
+    "pressKeys": "Press keys…",
+    "needsModifier": "Add Ctrl, Alt, Shift or ⌘",
+    "notSet": "Not set",
+    "clear": "Clear shortcut",
+    "panic": "Panic key",
+    "panicKey": "Bring the cursor home",
+    "panicHint": "Press {{key}} {{count}} times in a row to return the keyboard and mouse to the master, wherever they are.",
+    "panicCount": "Presses in a row",
+    "times_one": "{{count}}×",
+    "times_other": "{{count}}×",
+    "updates": "Updates",
+    "checkUpdates": "Check for updates",
+    "checkUpdatesHint": "Looks for a new Puppet MK release on GitHub.",
+    "autoInstall": "Install updates automatically",
+    "autoInstallHint": "Downloads and installs new releases without asking. macOS permissions are kept."
   }
 }

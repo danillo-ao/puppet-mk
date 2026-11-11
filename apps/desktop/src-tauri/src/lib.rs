@@ -4,13 +4,14 @@ use std::{net::ToSocketAddrs, time::Duration};
 
 use puppet_application::{AppResult, ports::SettingsRepository, use_cases};
 use puppet_domain::{
-    ClientId, ClientSettings, Display, DisplayId, DisplaySettings, MacosSettings, Mode, NetworkInterface, Peer, Rect,
-    Settings,
+    ClientId, ClientSettings, Display, DisplayId, DisplaySettings, GeneralSettings, MacosSettings, Mode, NetworkInterface,
+    Peer, PermissionKind, Rect, Settings, SystemStatus,
 };
 use tauri::AppHandle;
 use puppet_infrastructure::{
     network::{UdpDiscovery, list_interfaces},
     persistence::TomlSettingsRepository,
+    system,
 };
 
 type CmdResult<T> = Result<T, String>;
@@ -204,6 +205,44 @@ fn delete_profile(name: String) -> CmdResult<Settings> {
     edit(|s| s.delete_profile(&name))
 }
 
+/// Spec 5: prevent switch, shortcuts, panic key, updates.
+#[tauri::command]
+fn set_general_settings(general: GeneralSettings) -> CmdResult<Settings> {
+    edit(|s| {
+        general.validate()?;
+        s.general = general;
+        Ok(())
+    })
+}
+
+/// Login item, lock-screen agent and macOS permissions, read from the OS each time.
+#[tauri::command]
+fn get_system_status() -> SystemStatus {
+    system::status()
+}
+
+#[tauri::command]
+fn set_launch_at_login(on: bool) -> CmdResult<SystemStatus> {
+    system::set_launch_at_login(on).map_err(|e| e.to_string())?;
+    Ok(system::status())
+}
+
+/// Blocks on the macOS administrator password dialog, so it runs off the main thread.
+#[tauri::command]
+async fn set_run_on_lock_screen(on: bool) -> CmdResult<SystemStatus> {
+    blocking(move || {
+        system::set_run_on_lock_screen(on).map_err(|e| e.to_string())?;
+        Ok(system::status())
+    })
+    .await
+}
+
+#[tauri::command]
+fn request_permission(kind: PermissionKind) -> CmdResult<SystemStatus> {
+    system::request_permission(kind).map_err(|e| e.to_string())?;
+    Ok(system::status())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -225,7 +264,12 @@ pub fn run() {
             set_display_settings,
             save_profile,
             activate_profile,
-            delete_profile
+            delete_profile,
+            set_general_settings,
+            get_system_status,
+            set_launch_at_login,
+            set_run_on_lock_screen,
+            request_permission
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

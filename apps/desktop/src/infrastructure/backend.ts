@@ -2,11 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   ClientSettings,
   DisplaySettings,
+  GeneralSettings,
   MacosSettings,
   Mode,
   NetworkInterface,
   Peer,
+  PermissionKind,
   Settings,
+  SystemStatus,
 } from "@/domain/settings";
 
 // Thin adapter over the Tauri commands in src-tauri/src/lib.rs.
@@ -34,4 +37,10 @@ export const backend = {
   saveProfile: (name: string) => invoke<Settings>("save_profile", { name }),
   activateProfile: (name: string) => invoke<Settings>("activate_profile", { name }),
   deleteProfile: (name: string) => invoke<Settings>("delete_profile", { name }),
+  setGeneralSettings: (general: GeneralSettings) => invoke<Settings>("set_general_settings", { general }),
+  getSystemStatus: () => invoke<SystemStatus>("get_system_status"),
+  setLaunchAtLogin: (on: boolean) => invoke<SystemStatus>("set_launch_at_login", { on }),
+  // macOS: waits for the administrator password dialog.
+  setRunOnLockScreen: (on: boolean) => invoke<SystemStatus>("set_run_on_lock_screen", { on }),
+  requestPermission: (kind: PermissionKind) => invoke<SystemStatus>("request_permission", { kind }),
 };

@@ -31,7 +31,8 @@ crates/
                    ports.rs (SettingsRepository, Discovery, InputCapture, InputInjector)
                    use_cases.rs (set_mode, discover_peers)
   infrastructure/  Adapters implementing the ports.
-                   persistence/ (TOML), network/ (UDP discovery, interface listing)
+                   persistence/ (TOML), network/ (UDP discovery, interface listing),
+                   system/ (login item, lock-screen agent, macOS permissions)
                    input/{macos,windows,linux}.rs land with the input feature
 apps/
   daemon/          puppet-mkd: composition root for the background service

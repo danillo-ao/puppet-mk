@@ -6,10 +6,12 @@ import { SettingRow } from "@/components/layout/SettingRow";
 import type { Mode } from "@/domain/settings";
 import { useLanMaster } from "@/features/mode/useLanMaster";
 import { cn } from "@/lib/utils";
+import { GeneralSettingsForm } from "./GeneralSettingsForm";
+import { SystemSection } from "./SystemSection";
 
 const modes: Mode[] = ["master", "puppet"];
 
-export function SettingsPage({ settings, onModeChange }: SectionProps) {
+export function SettingsPage({ settings, onModeChange, onSettingsChange }: SectionProps) {
   const { t } = useTranslation();
   const current = settings?.client.mode;
   const { master } = useLanMaster();
@@ -49,6 +51,12 @@ export function SettingsPage({ settings, onModeChange }: SectionProps) {
           ))}
         </div>
       </SettingRow>
+      {settings && (
+        <>
+          <SystemSection os={settings.client.os} />
+          <GeneralSettingsForm settings={settings} onSettingsChange={onSettingsChange} />
+        </>
+      )}
     </Page>
   );
 }

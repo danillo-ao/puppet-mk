@@ -4,13 +4,12 @@ import { RotateCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { SectionProps } from "@/app/App";
 import { EmptyState, Page, SectionLabel } from "@/components/layout/PageHeader";
-import { SettingRow } from "@/components/layout/SettingRow";
+import { SettingRow, checkbox } from "@/components/layout/SettingRow";
 import { Button } from "@/components/ui/button";
 import type { Display, DisplaySettings, Settings } from "@/domain/settings";
 import { backend } from "@/infrastructure/backend";
 import { cn } from "@/lib/utils";
 
-const checkbox = "size-4 shrink-0 accent-(--role) outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 const options = ["wrap_around", "equalize"] as const;
 
 /**

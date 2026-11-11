@@ -196,16 +196,97 @@ pub struct NetworkSettings {
     pub session_port: u16,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Spec 5. Launch at login and the lock-screen agent are not stored here: the OS is the
+/// source of truth for both (`SystemStatus`), so they cannot drift from what is installed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct GeneralSettings {
-    pub launch_at_login: bool,
-    pub run_on_lock_screen: bool,
-    pub prevent_switch_while_pressed: bool,
-    /// Pressing this key `panic_count` times returns control to the master.
-    pub panic_key: String,
-    pub panic_count: u8,
-    pub check_updates: bool,
+    pub prevent_switch: PreventSwitch,
+    pub shortcuts: Shortcuts,
+    pub panic: PanicKey,
+    pub updates: UpdateSettings,
+}
+
+/// When the cursor stays on its screen at a border instead of crossing to the next client
+/// (ShareMouse "switch prevention": `CanSwitchCorners`, `CanSwitchFullScreen`,
+/// `CanSwitchMaximized`, `MouseSwitchHK`, `DoubleForceSwitch`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PreventSwitch {
+    pub in_corners: bool,
+    pub in_full_screen: bool,
+    pub in_maximized: bool,
+    /// No switch while a mouse button is held, so a drag never lands on another computer
+    /// (CLAUDE.md quality rule).
+    pub while_mouse_pressed: bool,
+    /// Switch only while this modifier is held; `None` = always.
+    pub hold_modifier: Option<Modifier>,
+    /// Hitting the border twice in a row crosses anyway.
+    pub double_tap_override: bool,
+}
+
+/// Accelerators as `Ctrl+Alt+Shift+Meta+<KeyboardEvent.code>` (modifiers in that order),
+/// e.g. `Ctrl+Alt+ArrowRight`. Physical key codes, so a shortcut means the same key on every
+/// layout. `None` = off.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Shortcuts {
+    /// Move the cursor to the next client's screen (ShareMouse "Toggle monitors hotkey").
+    pub next_display: Option<String>,
+    /// Keep the keyboard and mouse on this computer until pressed again.
+    pub pause_sharing: Option<String>,
+}
+
+/// Pressing `key` (a `KeyboardEvent.code`) `count` times in a row brings the cursor back to
+/// the master (ShareMouse `PanicKey`, `PanicCount`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PanicKey {
+    pub key: String,
+    pub count: u8,
+}
+
+pub const MAX_PANIC_COUNT: u8 = 5;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateSettings {
+    /// Look for a new release on start and every few hours (spec 6).
+    pub check: bool,
+    /// Download and install it without asking (ShareMouse `AutoUpdate`).
+    pub auto_install: bool,
+}
+
+const SHORTCUT_MODIFIERS: [&str; 4] = ["Ctrl", "Alt", "Shift", "Meta"];
+
+impl GeneralSettings {
+    pub fn validate(&self) -> Result<(), DomainError> {
+        let PanicKey { key, count } = &self.panic;
+        if key.trim().is_empty() || key.contains('+') {
+            return Err(DomainError::PanicKey);
+        }
+        if !(1..=MAX_PANIC_COUNT).contains(count) {
+            return Err(DomainError::PanicCount(MAX_PANIC_COUNT));
+        }
+        let set: Vec<&str> = [&self.shortcuts.next_display, &self.shortcuts.pause_sharing]
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+            .collect();
+        for (i, s) in set.iter().enumerate() {
+            let (mods, key) = s.rsplit_once('+').ok_or_else(|| DomainError::Shortcut(s.to_string()))?;
+            // Modifiers present, known, each once, in canonical order; then one plain key.
+            let mut order = SHORTCUT_MODIFIERS.iter();
+            let ordered = mods.split('+').all(|m| order.any(|o| *o == m));
+            if !ordered || key.is_empty() || SHORTCUT_MODIFIERS.contains(&key) {
+                return Err(DomainError::Shortcut(s.to_string()));
+            }
+            if set[..i].contains(s) {
+                return Err(DomainError::ShortcutInUse(s.to_string()));
+            }
+        }
+        Ok(())
+    }
 }
 
 impl Default for Settings {
@@ -279,16 +360,29 @@ impl Default for NetworkSettings {
     }
 }
 
-impl Default for GeneralSettings {
+impl Default for PreventSwitch {
     fn default() -> Self {
+        // ShareMouse allows switching everywhere by default; the drag rule is ours.
         Self {
-            launch_at_login: true,
-            run_on_lock_screen: true,
-            prevent_switch_while_pressed: true,
-            panic_key: "Escape".into(),
-            panic_count: 2,
-            check_updates: true,
+            in_corners: false,
+            in_full_screen: false,
+            in_maximized: false,
+            while_mouse_pressed: true,
+            hold_modifier: None,
+            double_tap_override: false,
         }
+    }
+}
+
+impl Default for PanicKey {
+    fn default() -> Self {
+        Self { key: "Escape".into(), count: 2 }
+    }
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self { check: true, auto_install: true }
     }
 }
 
@@ -301,6 +395,30 @@ mod tests {
         let ok = |mb| ClientSettings { file_transfer_limit_mb: mb, ..Default::default() }.validate().is_ok();
         assert!(ok(1) && ok(MAX_FILE_TRANSFER_MB));
         assert!(!ok(0) && !ok(MAX_FILE_TRANSFER_MB + 1));
+    }
+
+    #[test]
+    fn general_settings_validation() {
+        let with = |next: Option<&str>, pause: Option<&str>| GeneralSettings {
+            shortcuts: Shortcuts { next_display: next.map(Into::into), pause_sharing: pause.map(Into::into) },
+            ..Default::default()
+        };
+        assert!(GeneralSettings::default().validate().is_ok());
+        assert!(with(Some("Ctrl+Alt+ArrowRight"), Some("Meta+KeyP")).validate().is_ok());
+        for bad in ["KeyN", "Ctrl+", "Ctrl+Shift", "Alt+Ctrl+KeyN", "Ctrl+Ctrl+KeyN", "Hyper+KeyN"] {
+            assert_eq!(with(Some(bad), None).validate(), Err(DomainError::Shortcut(bad.into())), "{bad}");
+        }
+        assert_eq!(
+            with(Some("Ctrl+KeyN"), Some("Ctrl+KeyN")).validate(),
+            Err(DomainError::ShortcutInUse("Ctrl+KeyN".into()))
+        );
+
+        let panic = |key: &str, count| GeneralSettings { panic: PanicKey { key: key.into(), count }, ..Default::default() };
+        assert!(panic("F13", 1).validate().is_ok() && panic("Escape", MAX_PANIC_COUNT).validate().is_ok());
+        assert_eq!(panic("Escape", 0).validate(), Err(DomainError::PanicCount(MAX_PANIC_COUNT)));
+        assert_eq!(panic("Escape", MAX_PANIC_COUNT + 1).validate(), Err(DomainError::PanicCount(MAX_PANIC_COUNT)));
+        assert_eq!(panic(" ", 2).validate(), Err(DomainError::PanicKey));
+        assert_eq!(panic("Ctrl+Escape", 2).validate(), Err(DomainError::PanicKey));
     }
 
     #[test]

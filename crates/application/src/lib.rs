@@ -12,6 +12,9 @@ pub enum AppError {
     Storage(String),
     #[error("network: {0}")]
     Network(String),
+    /// An OS integration failed: login item, lock-screen agent, permission prompt.
+    #[error("system: {0}")]
+    System(String),
 }
 
 pub type AppResult<T> = Result<T, AppError>;

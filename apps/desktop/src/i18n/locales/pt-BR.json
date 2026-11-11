@@ -141,5 +141,76 @@
     "profileName": "Nome do perfil",
     "saveProfile": "Salvar disposição atual",
     "overwrite": "Substituir perfil"
+  },
+  "general": {
+    "startup": "Inicialização",
+    "launchAtLogin": "Iniciar com o computador",
+    "launchAtLoginHint": "O serviço do Puppet MK inicia quando você faz login, então o compartilhamento funciona sem abrir esta janela.",
+    "lockScreen": "Funcionar na tela de bloqueio",
+    "lockScreenHint": {
+      "on": "O master consegue digitar sua senha na tela de bloqueio e de login. Pede a senha de administrador para mudar.",
+      "off": "Ative para o master digitar sua senha na tela de bloqueio e de login. Pede a senha de administrador.",
+      "always": "Sempre ativo: o serviço continua rodando com a tela bloqueada.",
+      "unsupported": "Ainda não disponível neste sistema."
+    },
+    "permissions": "Permissões do macOS",
+    "permission": {
+      "accessibility": "Acessibilidade",
+      "accessibilityHint": "Necessária para controlar este Mac: mover o cursor, clicar e digitar.",
+      "input_monitoring": "Monitoramento de Entrada",
+      "input_monitoringHint": "Necessária no master para ler o teclado e o mouse e enviá-los aos puppets."
+    },
+    "granted": "Concedida",
+    "notGranted": "Não concedida",
+    "grant": "Conceder",
+    "preventSwitch": "Impedir a troca",
+    "prevent": {
+      "in_corners": "Nos cantos da tela",
+      "in_cornersHint": "O cursor fica neste computador ao chegar num canto, então cantos ativos e menus continuam funcionando.",
+      "in_full_screen": "Em apps em tela cheia",
+      "in_full_screenHint": "Jogos e apresentações mantêm o cursor.",
+      "in_maximized": "Em janelas maximizadas",
+      "in_maximizedHint": "Barras de rolagem e bordas da janela continuam alcançáveis.",
+      "while_mouse_pressed": "Com um botão do mouse pressionado",
+      "while_mouse_pressedHint": "Um arraste nunca pula para outro computador no meio do caminho.",
+      "double_tap_override": "Tocar duas vezes na borda para trocar mesmo assim",
+      "double_tap_overrideHint": "Empurre o cursor contra a borda duas vezes seguidas para atravessar mesmo quando uma regra acima bloqueia.",
+      "hold_modifier": "Trocar só segurando",
+      "hold_modifierHint": "O cursor só passa para outro computador enquanto esta tecla estiver pressionada.",
+      "always": "Sempre trocar"
+    },
+    "modifier": {
+      "command": "Command (⌘)",
+      "control": "Control (⌃)",
+      "option": "Option (⌥)",
+      "shift": "Shift (⇧)",
+      "commandPc": "Tecla Windows",
+      "controlPc": "Ctrl",
+      "optionPc": "Alt",
+      "shiftPc": "Shift"
+    },
+    "shortcuts": "Atalhos de teclado",
+    "shortcut": {
+      "next_display": "Ir para a próxima tela",
+      "next_displayHint": "Move o cursor para a tela do próximo computador sem chegar até a borda.",
+      "pause_sharing": "Pausar o compartilhamento",
+      "pause_sharingHint": "Mantém o teclado e o mouse neste computador até você pressionar de novo."
+    },
+    "shortcutTaken": "Esse atalho já é usado em “{{name}}”.",
+    "pressKeys": "Pressione as teclas…",
+    "needsModifier": "Adicione Ctrl, Alt, Shift ou ⌘",
+    "notSet": "Não definido",
+    "clear": "Limpar atalho",
+    "panic": "Tecla de pânico",
+    "panicKey": "Trazer o cursor de volta",
+    "panicHint": "Pressione {{key}} {{count}} vezes seguidas para devolver o teclado e o mouse ao master, onde quer que estejam.",
+    "panicCount": "Toques seguidos",
+    "times_one": "{{count}}×",
+    "times_other": "{{count}}×",
+    "updates": "Atualizações",
+    "checkUpdates": "Procurar atualizações",
+    "checkUpdatesHint": "Procura uma nova versão do Puppet MK no GitHub.",
+    "autoInstall": "Instalar atualizações automaticamente",
+    "autoInstallHint": "Baixa e instala novas versões sem perguntar. As permissões do macOS são mantidas."
   }
 }

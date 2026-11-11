@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { SectionLabel } from "@/components/layout/PageHeader";
-import { SettingRow } from "@/components/layout/SettingRow";
+import { SettingRow, checkbox, field } from "@/components/layout/SettingRow";
 import {
   MAX_FILE_TRANSFER_MB,
   type ClientSettings,
@@ -15,9 +15,6 @@ import { backend } from "@/infrastructure/backend";
 const toggles = ["sync_caps_lock", "sync_clipboard", "file_transfer", "discoverable"] as const;
 const modifiers: Modifier[] = ["command", "control", "option", "shift"];
 
-const checkbox = "size-4 shrink-0 accent-(--role) outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
-const field =
-  "h-8 rounded-md border bg-card px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 
 /** Spec 3 §2: how this machine behaves when controlled. Shown to both modes; the master adds its puppet list. */
 export function ClientSettingsForm({

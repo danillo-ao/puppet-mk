@@ -1,0 +1,79 @@
+//! OS integrations behind the settings page (spec 5): start puppet-mkd at login, keep it on
+//! the lock screen, and the macOS privacy permissions.
+
+#[cfg(target_os = "macos")]
+mod macos;
+
+use std::path::PathBuf;
+
+use auto_launch::{AutoLaunch, AutoLaunchBuilder, WindowsEnableMode};
+use puppet_application::{AppError, AppResult};
+use puppet_domain::{LockScreen, PermissionKind, SystemStatus};
+
+fn err(e: impl std::fmt::Display) -> AppError {
+    AppError::System(e.to_string())
+}
+
+/// puppet-mkd ships next to the app's own binary (Tauri sidecar, `Contents/MacOS` on macOS).
+fn daemon_path() -> AppResult<PathBuf> {
+    let exe = std::env::current_exe().map_err(err)?;
+    let path = exe.with_file_name(if cfg!(windows) { "puppet-mkd.exe" } else { "puppet-mkd" });
+    if path.exists() { Ok(path) } else { Err(err(format!("{} not found", path.display()))) }
+}
+
+/// macOS: `~/Library/LaunchAgents/com.puppetmk.daemon.plist`; Windows: HKCU `Run`;
+/// Linux: `~/.config/autostart/puppet-mkd.desktop`. All per user, no admin prompt.
+fn login_item() -> AppResult<AutoLaunch> {
+    let path = daemon_path()?;
+    AutoLaunchBuilder::new()
+        .set_app_name(if cfg!(target_os = "macos") { "com.puppetmk.daemon" } else { "puppet-mkd" })
+        .set_app_path(&path.to_string_lossy())
+        .set_windows_enable_mode(WindowsEnableMode::CurrentUser)
+        .build()
+        .map_err(err)
+}
+
+pub fn status() -> SystemStatus {
+    SystemStatus {
+        // No daemon next to the app (a bare `cargo run`) reads as "not registered".
+        launch_at_login: login_item().and_then(|l| l.is_enabled().map_err(err)).unwrap_or(false),
+        lock_screen: lock_screen(),
+        #[cfg(target_os = "macos")]
+        permissions: macos::permissions(),
+        #[cfg(not(target_os = "macos"))]
+        permissions: Vec::new(),
+    }
+}
+
+pub fn set_launch_at_login(on: bool) -> AppResult<()> {
+    let item = login_item()?;
+    if on { item.enable() } else { item.disable() }.map_err(err)
+}
+
+fn lock_screen() -> LockScreen {
+    #[cfg(target_os = "macos")]
+    return if macos::lock_screen_agent_installed() { LockScreen::On } else { LockScreen::Off };
+    #[cfg(target_os = "linux")]
+    return LockScreen::Always;
+    #[cfg(windows)]
+    return LockScreen::Unsupported;
+}
+
+/// macOS asks for an administrator password (the agent lives in `/Library/LaunchAgents`).
+pub fn set_run_on_lock_screen(on: bool) -> AppResult<()> {
+    #[cfg(target_os = "macos")]
+    return macos::set_lock_screen_agent(on, &daemon_path()?);
+    #[cfg(not(target_os = "macos"))]
+    match lock_screen() {
+        LockScreen::Always => Ok(()),
+        _ => Err(err(format!("running on the lock screen is not available on this OS yet (asked: {on})"))),
+    }
+}
+
+/// Shows the macOS prompt and, if still not granted, opens System Settings at that list.
+pub fn request_permission(kind: PermissionKind) -> AppResult<()> {
+    #[cfg(target_os = "macos")]
+    return macos::request(kind);
+    #[cfg(not(target_os = "macos"))]
+    Err(err(format!("{kind:?} is a macOS permission")))
+}

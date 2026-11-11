@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
 
+export const checkbox = "size-4 shrink-0 accent-(--role) outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+export const field =
+  "h-8 rounded-md border bg-card px-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
+
 /** One labelled setting: text on the left, its control on the right. */
 export function SettingRow({
   label,

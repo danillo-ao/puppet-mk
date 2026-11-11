@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { SectionLabel } from "@/components/layout/PageHeader";
+import { SettingRow, checkbox } from "@/components/layout/SettingRow";
+import { Button } from "@/components/ui/button";
+import type { Os, SystemStatus } from "@/domain/settings";
+import { backend } from "@/infrastructure/backend";
+import { cn } from "@/lib/utils";
+
+/**
+ * Spec 5: start with the OS, keep working on the lock screen, and (macOS) the privacy
+ * permissions. All read from the OS, so it re-reads when the window regains focus: the user
+ * flips permissions in System Settings and comes back.
+ */
+export function SystemSection({ os }: { os: Os }) {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<SystemStatus | null>(null);
+  const [pending, setPending] = useState(false);
+  const fail = useCallback((e: unknown) => toast.error(t("errors.backend", { message: String(e) })), [t]);
+
+  const read = useCallback(() => backend.getSystemStatus().then(setStatus, fail), [fail]);
+  useEffect(() => {
+    read();
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
+  }, [read]);
+
+  const run = (p: Promise<SystemStatus>) => {
+    setPending(true);
+    p.then(setStatus, fail).finally(() => setPending(false));
+  };
+
+  const lock = status?.lock_screen;
+  return (
+    <>
+      <SectionLabel>{t("general.startup")}</SectionLabel>
+      <fieldset disabled={!status || pending}>
+        <SettingRow htmlFor="sys-login" label={t("general.launchAtLogin")} hint={t("general.launchAtLoginHint")}>
+          <input
+            id="sys-login"
+            type="checkbox"
+            role="switch"
+            checked={status?.launch_at_login ?? false}
+            onChange={(e) => run(backend.setLaunchAtLogin(e.target.checked))}
+            className={checkbox}
+          />
+        </SettingRow>
+        <SettingRow
+          htmlFor="sys-lock"
+          label={t("general.lockScreen")}
+          hint={t(`general.lockScreenHint.${lock ?? "off"}`)}
+        >
+          {(lock === "on" || lock === "off") && (
+            <input
+              id="sys-lock"
+              type="checkbox"
+              role="switch"
+              checked={lock === "on"}
+              onChange={(e) => run(backend.setRunOnLockScreen(e.target.checked))}
+              className={checkbox}
+            />
+          )}
+        </SettingRow>
+      </fieldset>
+
+      {os === "macos" && status && status.permissions.length > 0 && (
+        <>
+          <SectionLabel>{t("general.permissions")}</SectionLabel>
+          {status.permissions.map(({ kind, granted }) => (
+            <SettingRow key={kind} label={t(`general.permission.${kind}`)} hint={t(`general.permission.${kind}Hint`)}>
+              <span className={cn("text-sm font-semibold", granted ? "text-ok" : "text-warn")}>
+                {t(granted ? "general.granted" : "general.notGranted")}
+              </span>
+              {!granted && (
+                <Button variant="outline" size="sm" disabled={pending} onClick={() => run(backend.requestPermission(kind))}>
+                  {t("general.grant")}
+                </Button>
+              )}
+            </SettingRow>
+          ))}
+        </>
+      )}
+    </>
+  );
+}

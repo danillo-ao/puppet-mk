@@ -73,6 +73,45 @@ export interface MacosSettings {
   modifier_map: ModifierMap;
 }
 
+/** Spec 5: when the cursor stays put at a border instead of crossing to the next client. */
+export interface PreventSwitch {
+  in_corners: boolean;
+  in_full_screen: boolean;
+  in_maximized: boolean;
+  while_mouse_pressed: boolean;
+  /** Switch only while this modifier is held; null = always. */
+  hold_modifier: Modifier | null;
+  double_tap_override: boolean;
+}
+
+/** "Ctrl+Alt+Shift+Meta+<KeyboardEvent.code>", modifiers in that order. null = off. */
+export interface Shortcuts {
+  next_display: string | null;
+  pause_sharing: string | null;
+}
+
+export interface GeneralSettings {
+  prevent_switch: PreventSwitch;
+  shortcuts: Shortcuts;
+  /** Press `key` (a KeyboardEvent.code) `count` times to bring the cursor home. */
+  panic: { key: string; count: number };
+  updates: { check: boolean; auto_install: boolean };
+}
+
+// Mirrors MAX_PANIC_COUNT in crates/domain.
+export const MAX_PANIC_COUNT = 5;
+
+export type PermissionKind = "accessibility" | "input_monitoring";
+
+/** Read from the OS each time, never stored. */
+export interface SystemStatus {
+  launch_at_login: boolean;
+  /** on/off: an agent to install (macOS). always: nothing to do (Linux). unsupported: Windows for now. */
+  lock_screen: "on" | "off" | "always" | "unsupported";
+  /** macOS only. */
+  permissions: { kind: PermissionKind; granted: boolean }[];
+}
+
 // Mirrors MAX_FILE_TRANSFER_MB in crates/domain.
 export const MAX_FILE_TRANSFER_MB = 200;
 
@@ -82,6 +121,7 @@ export interface Settings {
   network: { interface: string | null };
   behavior: ClientSettings;
   macos: MacosSettings;
+  general: GeneralSettings;
   /** Master only: the puppets it manages (spec 3 §3). */
   puppets: Peer[];
   layout: { displays: Display[] };
