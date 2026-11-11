@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Display, DomainError};
 
 /// Stable per-install identifier, generated once and persisted with the settings.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ClientId(pub String);
 
 impl std::fmt::Display for ClientId {

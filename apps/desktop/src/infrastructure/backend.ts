@@ -21,6 +21,8 @@ export const backend = {
   listNetworkInterfaces: () => invoke<NetworkInterface[]>("list_network_interfaces"),
   // null = every interface.
   setNetworkInterface: (iface: string | null) => invoke<Settings>("set_network_interface", { interface: iface }),
+  // Empty = no password. The service restarts to apply it.
+  setNetworkPassword: (password: string) => invoke<Settings>("set_network_password", { password }),
   setClientSettings: (behavior: ClientSettings, macos: MacosSettings) =>
     invoke<Settings>("set_client_settings", { behavior, macos }),
   addPuppet: (peer: Peer) => invoke<Settings>("add_puppet", { peer }),

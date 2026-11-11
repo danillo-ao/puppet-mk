@@ -14,8 +14,8 @@ Implements `specs/features/0.architecture.md`. Decisions were settled in a grill
 | i18n | i18next, `en` + `pt-BR` | |
 | Processes | `puppet-mkd` daemon + Tauri UI | Daemon keeps running with the window closed and on the lock screen |
 | Discovery | UDP broadcast beacon (JSON) | Same model as ShareMouse; easy per-interface filtering |
-| Sessions | QUIC (`quinn`) + TLS, PIN pairing (planned) | Datagrams for mouse moves, reliable streams for clipboard/files (200 MB) without head-of-line blocking |
-| Linux input | evdev capture + uinput injection | Works on X11 and Wayland |
+| Sessions | TCP (Nagle off), length-prefixed JSON; optional network password → PBKDF2 keys + ChaCha20-Poly1305 per frame | Same model as ShareMouse (TCP, encryption off by default); no QUIC/TLS stack needed on a LAN |
+| Input | macOS CGEventTap + CGEventPost; Windows low-level hooks + SendInput (scancodes); Linux evdev/uinput (not yet) | Keys travel as HID usages (`input/keymap.rs`) |
 | Settings | TOML per client; the master is authoritative and pushes versioned snapshots | CLAUDE.md: settings must sync across clients |
 | macOS signing | Stable self-signed identity (`make cert`) | TCC keys Accessibility permission on the signing identity, so it survives updates |
 | Packaging | Tauri bundler: `.app`/`.dmg`, NSIS `.exe`, AppImage/`.deb` | Linux builds deferred for now |
@@ -59,7 +59,7 @@ Mach-O imports and strings of the arm64 slice. (Hopper decompilation was not ava
 | Modifiers | `CustomKeyMap`, `SendFlagsAsKeyEvent` | `ModifierMap`; keys travel as USB HID usages |
 | First launch | `FirstStart`/`ShowFirstStart` flags; no roles (any machine can control) | `Settings.initialized`; first-run mode picker, master disabled when the LAN already has one |
 | Discovery | UDP 1046 broadcast, `AllowBroadcast`, `getifaddrs` | UDP beacon, default port 47820 |
-| Data | TCP 6555, optional TLS (`DoEncrypt`), password | QUIC on 47821, always encrypted |
+| Data | TCP 6555, AES with a password-derived key when `DoEncrypt` (off by default) | TCP on 47821; `NetworkSettings.password` encrypts and authenticates; without it a puppet only accepts the master heard on the LAN at that address |
 | Interface filter | `adaptersCombo` → `adapterIp`; UDP server bound to the chosen adapter | `NetworkSettings.interface` (name, survives DHCP changes); subnet broadcast per allowed interface, beacons from other subnets dropped (spec 2) |
 | Lock screen | LaunchAgent with `LimitLoadToSessionType=LoginWindow` running `ShareMouse -agent YES` + an Authorization plugin | daemon installed as LoginWindow agent (macOS), service (Windows), systemd (Linux) |
 | Layout | monitors keyed by vendor/model/serial; "sublayouts" per monitor configuration; `AutoFixLayout` | `DisplayId`, `Layout`, `Profile` |
@@ -73,11 +73,17 @@ Mach-O imports and strings of the arm64 slice. (Hopper decompilation was not ava
 
 ## Minimum for the application to work
 
-1. Discovery: clients see each other (done: UDP beacon in the daemon).
-2. Session: master ↔ puppet QUIC connection with pairing.
-3. Capture on the master, injection on the puppet, per OS.
-4. Layout + edge crossing (done in the domain: `Layout::cross`, `Layout::to_native`).
-5. Return path: panic key and crossing back.
-6. macOS: Accessibility permission, stable signature.
+All in place: the desktop app starts `puppet-mkd` (`system::start_daemon`), which
 
-Everything else (clipboard, files, profiles, settings sync, updates) builds on those six.
+1. announces itself and keeps the layout fed from beacons and the native monitor list
+   (`input::displays`);
+2. as master, runs the capture (`input::capture`) through `application::switcher` (edge
+   crossing, prevent-switch rules, panic key, shortcuts, return points) and keeps one session
+   per managed puppet (`daemon/master.rs`);
+3. as puppet, accepts the master's session and replays events (`input::Injector`,
+   `daemon/puppet.rs`);
+4. syncs text clipboard on every switch and the shared settings (`Settings::shared`,
+   versioned, master wins ties) to every connected client;
+5. restarts itself when the mode, network settings or its own binary (update) change.
+
+Not yet: Linux input, file/image transfer, keyboard layout sync, a Windows lock-screen service.

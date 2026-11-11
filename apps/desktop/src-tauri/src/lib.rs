@@ -4,11 +4,11 @@ use std::{net::ToSocketAddrs, time::Duration};
 
 use puppet_application::{AppResult, ports::SettingsRepository, use_cases};
 use puppet_domain::{
-    ClientId, ClientSettings, Display, DisplayId, DisplaySettings, GeneralSettings, MacosSettings, Mode, NetworkInterface,
-    Peer, PermissionKind, Rect, Settings, SystemStatus,
+    ClientId, ClientSettings, DisplayId, DisplaySettings, GeneralSettings, MacosSettings, Mode, NetworkInterface, Peer,
+    PermissionKind, Settings, SystemStatus,
 };
-use tauri::AppHandle;
 use puppet_infrastructure::{
+    input,
     network::{UdpDiscovery, list_interfaces},
     persistence::TomlSettingsRepository,
     system,
@@ -74,6 +74,12 @@ fn set_network_interface(interface: Option<String>) -> CmdResult<Settings> {
     use_cases::set_network_interface(&repo()?, interface).map_err(|e| e.to_string())
 }
 
+/// Same password on every client: sessions are encrypted and only those clients connect.
+#[tauri::command]
+fn set_network_password(password: String) -> CmdResult<Settings> {
+    use_cases::set_network_password(&repo()?, password).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn set_client_settings(behavior: ClientSettings, macos: MacosSettings) -> CmdResult<Settings> {
     use_cases::set_client_settings(&repo()?, behavior, macos).map_err(|e| e.to_string())
@@ -122,45 +128,13 @@ fn restart_puppet(id: ClientId) -> CmdResult<()> {
     use_cases::restart_puppet(&repo, &discovery, &id).map_err(|e| e.to_string())
 }
 
-/// This machine's monitors, in the OS's own arrangement and logical pixels.
-// shortcut: Tauri's monitor list has no serial number, so the id is the monitor name (plus
-// an index for identical ones); a native adapter can key on vendor/model/serial later.
-fn local_displays(app: &AppHandle, client: &ClientId) -> CmdResult<Vec<Display>> {
-    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
-    let mut seen: Vec<String> = Vec::new();
-    Ok(monitors
-        .iter()
-        .enumerate()
-        .map(|(i, m)| {
-            let name = m.name().cloned().unwrap_or_else(|| format!("Display {}", i + 1));
-            let n = seen.iter().filter(|s| **s == name).count();
-            seen.push(name.clone());
-            let id = if n == 0 { format!("{client}/{name}") } else { format!("{client}/{name}#{n}") };
-            let scale = m.scale_factor();
-            let (pos, size) = (m.position(), m.size());
-            Display {
-                id: DisplayId(id),
-                client: client.clone(),
-                name,
-                bounds: Rect {
-                    x: f64::from(pos.x) / scale,
-                    y: f64::from(pos.y) / scale,
-                    w: f64::from(size.width) / scale,
-                    h: f64::from(size.height) / scale,
-                },
-                scale,
-                enabled: true,
-            }
-        })
-        .collect())
-}
-
 /// Re-read this machine's monitors and the displays the other clients announce (~2.5 s scan).
 #[tauri::command]
-async fn refresh_displays(app: AppHandle) -> CmdResult<Settings> {
+async fn refresh_displays() -> CmdResult<Settings> {
     let repo = repo()?;
     let me = repo.load().map_err(|e| e.to_string())?.client.id;
-    let local = local_displays(&app, &me)?;
+    // Same listing as puppet-mkd, so both write the same display ids.
+    let local = input::displays(&me).map_err(|e| e.to_string())?;
     blocking(move || {
         let heard = scan_peers().map_err(|e| e.to_string())?;
         use_cases::sync_displays(&repo, local, &heard).map_err(|e| e.to_string())
@@ -245,6 +219,10 @@ fn request_permission(kind: PermissionKind) -> CmdResult<SystemStatus> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // The service does the actual sharing; make sure it runs whenever the app is opened.
+    if let Err(e) = system::start_daemon() {
+        eprintln!("puppet-mkd not started: {e}");
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         // Spec 6: the UI checks, downloads and installs through these; nothing app-specific in Rust.
@@ -256,6 +234,7 @@ pub fn run() {
             set_mode,
             list_network_interfaces,
             set_network_interface,
+            set_network_password,
             set_client_settings,
             add_puppet,
             add_puppet_by_address,

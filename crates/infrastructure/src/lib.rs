@@ -1,6 +1,8 @@
-//! Adapters implementing `puppet_application::ports`.
-//! OS input adapters will live in `input/{macos,windows,linux}.rs` behind `cfg(target_os)`.
+//! Adapters implementing `puppet_application::ports`, plus the OS input, clipboard and
+//! session transport the daemon wires together.
 
+pub mod clipboard;
+pub mod input;
 pub mod network;
 pub mod persistence;
 pub mod system;

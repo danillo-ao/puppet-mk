@@ -32,7 +32,12 @@
       "allHint": "Default. Every device on any of your networks can see this client.",
       "missing": "Not connected. Puppet MK stays offline until this interface is back.",
       "none": "No connected network interfaces found.",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "password": "Network password",
+      "passwordOff": "Off: sessions are not encrypted and a puppet only obeys the master it hears on this LAN. Set the same password on every computer to encrypt them.",
+      "passwordOn": "On: sessions are encrypted. Every computer needs this same password.",
+      "passwordSave": "Save",
+      "passwordSaved": "Network password saved. The service restarts to apply it."
     },
     "settings": {
       "title": "Settings",

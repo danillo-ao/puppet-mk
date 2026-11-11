@@ -33,6 +33,19 @@ fn login_item() -> AppResult<AutoLaunch> {
         .map_err(err)
 }
 
+/// Starts puppet-mkd. When one already runs, the new one finds the session port taken and
+/// exits, so this is safe to call on every app start.
+pub fn start_daemon() -> AppResult<()> {
+    let mut cmd = std::process::Command::new(daemon_path()?);
+    cmd.stdin(std::process::Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000); // CREATE_NO_WINDOW
+    let mut child = cmd.spawn().map_err(err)?;
+    // Reap it if it exits (already running), so no zombie lingers.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
 pub fn status() -> SystemStatus {
     SystemStatus {
         // No daemon next to the app (a bare `cargo run`) reads as "not registered".

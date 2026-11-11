@@ -32,7 +32,12 @@
       "allHint": "Padrão. Qualquer dispositivo em qualquer uma das suas redes vê este cliente.",
       "missing": "Desconectada. O Puppet MK fica offline até esta interface voltar.",
       "none": "Nenhuma interface de rede conectada encontrada.",
-      "refresh": "Atualizar"
+      "refresh": "Atualizar",
+      "password": "Senha da rede",
+      "passwordOff": "Desligada: as sessões não são criptografadas e um puppet só obedece ao master que ouve nesta rede. Defina a mesma senha em todos os computadores para criptografá-las.",
+      "passwordOn": "Ligada: as sessões são criptografadas. Todos os computadores precisam desta mesma senha.",
+      "passwordSave": "Salvar",
+      "passwordSaved": "Senha da rede salva. O serviço reinicia para aplicá-la."
     },
     "settings": {
       "title": "Configurações",

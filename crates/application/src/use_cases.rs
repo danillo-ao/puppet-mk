@@ -68,8 +68,11 @@ pub fn restart_puppet(repo: &dyn SettingsRepository, discovery: &dyn Discovery, 
 /// the Display Manager edits (spec 4): move, on/off, profiles, switching options.
 pub fn edit<T>(repo: &dyn SettingsRepository, f: impl FnOnce(&mut Settings) -> Result<T, DomainError>) -> AppResult<Settings> {
     let mut settings = repo.load()?;
+    let before = settings.clone();
     f(&mut settings)?;
-    repo.save(&settings)?;
+    if settings != before {
+        repo.save(&settings)?;
+    }
     Ok(settings)
 }
 
@@ -105,6 +108,15 @@ pub fn set_mode(
 pub fn set_network_interface(repo: &dyn SettingsRepository, interface: Option<String>) -> AppResult<Settings> {
     let mut settings = repo.load()?;
     settings.network.interface = interface.map(|i| i.trim().to_owned()).filter(|i| !i.is_empty());
+    repo.save(&settings)?;
+    Ok(settings)
+}
+
+/// Per machine like the interface, but it must match on every client (see
+/// `NetworkSettings::password`). Kept as typed: spaces are part of a password.
+pub fn set_network_password(repo: &dyn SettingsRepository, password: String) -> AppResult<Settings> {
+    let mut settings = repo.load()?;
+    settings.network.password = password;
     repo.save(&settings)?;
     Ok(settings)
 }

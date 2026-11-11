@@ -118,7 +118,8 @@ export const MAX_FILE_TRANSFER_MB = 200;
 export interface Settings {
   client: Client;
   initialized: boolean;
-  network: { interface: string | null };
+  /** password: same on every client; empty = plaintext sessions. */
+  network: { interface: string | null; password: string };
   behavior: ClientSettings;
   macos: MacosSettings;
   general: GeneralSettings;

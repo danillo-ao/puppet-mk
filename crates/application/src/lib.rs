@@ -2,6 +2,8 @@
 //! implement the ports, and the apps (daemon, desktop) wire them together.
 
 pub mod ports;
+pub mod session;
+pub mod switcher;
 pub mod use_cases;
 
 #[derive(Debug, thiserror::Error)]

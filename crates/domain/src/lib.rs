@@ -12,7 +12,7 @@ pub use display::{Display, DisplayId, DisplaySettings, Edge, Layout, Point, Prof
 pub use network::{NetworkInterface, Peer, allowed_interfaces};
 pub use settings::{
     ClientSettings, GeneralSettings, MAX_FILE_TRANSFER_MB, MAX_PANIC_COUNT, MacosSettings, Modifier, ModifierMap,
-    NetworkSettings, PanicKey, PreventSwitch, Settings, Shortcuts, UpdateSettings,
+    NetworkSettings, PanicKey, PreventSwitch, Settings, SharedSettings, Shortcuts, SwitchContext, UpdateSettings,
 };
 pub use system::{LockScreen, Permission, PermissionKind, SystemStatus};
 

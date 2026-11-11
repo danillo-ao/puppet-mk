@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { RotateCw } from "lucide-react";
 import { toast } from "sonner";
@@ -87,6 +87,50 @@ export function NetworkPage({ settings, onSettingsChange }: SectionProps) {
         ))}
         {interfaces?.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("pages.network.none")}</p>}
       </fieldset>
+      {settings && (
+        <PasswordForm key={settings.network.password} saved={settings.network.password} onSaved={onSettingsChange} />
+      )}
     </Page>
+  );
+}
+
+/** Same password on every client: sessions are encrypted and only those clients connect. */
+function PasswordForm({ saved, onSaved }: { saved: string; onSaved: SectionProps["onSettingsChange"] }) {
+  const { t } = useTranslation();
+  const [password, setPassword] = useState(saved);
+  const [pending, setPending] = useState(false);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setPending(true);
+    backend
+      .setNetworkPassword(password)
+      .then((s) => {
+        onSaved(s);
+        toast.success(t("pages.network.passwordSaved"));
+      }, (err) => toast.error(t("errors.backend", { message: String(err) })))
+      .finally(() => setPending(false));
+  };
+  return (
+    <form onSubmit={submit} className="mt-8 border-t pt-5">
+      <label htmlFor="network-password" className="font-semibold">
+        {t("pages.network.password")}
+      </label>
+      <p className="mt-1 max-w-[60ch] text-sm text-muted-foreground">
+        {t(saved ? "pages.network.passwordOn" : "pages.network.passwordOff")}
+      </p>
+      <div className="mt-3 flex gap-2">
+        <input
+          id="network-password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+          className="h-8 w-64 rounded-md border bg-background px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
+        <Button type="submit" size="sm" variant="outline" className="h-8" disabled={pending || password === saved}>
+          {t("pages.network.passwordSave")}
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -139,6 +139,31 @@ impl Settings {
         }
     }
 
+    /// The part every connected client keeps the same (CLAUDE.md §6). Versioned by
+    /// `sync_version`.
+    pub fn shared(&self) -> SharedSettings {
+        SharedSettings {
+            general: self.general.clone(),
+            layout: self.layout.clone(),
+            display_settings: self.display_settings,
+            profiles: self.profiles.clone(),
+            active_profile: self.active_profile.clone(),
+        }
+    }
+
+    /// Adopt a snapshot another client sent when it is newer. On a tie the master wins, so two
+    /// edits made at once settle on the master's. Returns whether anything changed.
+    pub fn apply_shared(&mut self, version: u64, s: SharedSettings, from_master: bool) -> bool {
+        let tie = from_master && version == self.sync_version;
+        if !(version > self.sync_version || tie) || s == self.shared() && version == self.sync_version {
+            return false;
+        }
+        let SharedSettings { general, layout, display_settings, profiles, active_profile } = s;
+        (self.general, self.layout, self.display_settings) = (general, layout, display_settings);
+        (self.profiles, self.active_profile, self.sync_version) = (profiles, active_profile, version);
+        true
+    }
+
     pub fn managed_puppet(&self, id: &ClientId) -> Result<&Peer, DomainError> {
         self.ensure_master()?;
         self.puppets.iter().find(|p| &p.client.id == id).ok_or(DomainError::UnknownPuppet)
@@ -147,6 +172,16 @@ impl Settings {
     fn ensure_master(&self) -> Result<(), DomainError> {
         if self.client.mode == Mode::Master { Ok(()) } else { Err(DomainError::NotMaster) }
     }
+}
+
+/// See `Settings::shared`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SharedSettings {
+    pub general: GeneralSettings,
+    pub layout: Layout,
+    pub display_settings: DisplaySettings,
+    pub profiles: Vec<Profile>,
+    pub active_profile: Option<String>,
 }
 
 /// How this machine behaves when it is controlled (spec 3).
@@ -194,6 +229,10 @@ pub struct NetworkSettings {
     pub interface: Option<String>,
     pub discovery_port: u16,
     pub session_port: u16,
+    /// Shared secret, the same on every client. Set: sessions are encrypted and only clients
+    /// that know it can connect (ShareMouse `DoEncrypt` + password, off by default there too).
+    /// Empty: plaintext, and a puppet only obeys the master it hears on the LAN.
+    pub password: String,
 }
 
 /// Spec 5. Launch at login and the lock-screen agent are not stored here: the OS is the
@@ -223,6 +262,32 @@ pub struct PreventSwitch {
     pub hold_modifier: Option<Modifier>,
     /// Hitting the border twice in a row crosses anyway.
     pub double_tap_override: bool,
+}
+
+/// What the switcher knows when the cursor pushes against a border.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SwitchContext {
+    pub in_corner: bool,
+    pub full_screen: bool,
+    pub maximized: bool,
+    pub button_held: bool,
+    pub modifiers: Vec<Modifier>,
+    /// The border was hit twice in a row.
+    pub double_tap: bool,
+}
+
+impl PreventSwitch {
+    /// Whether the cursor may cross. A held button and a missing hold-modifier always block;
+    /// the double tap overrides the window/corner rules only.
+    pub fn allows(&self, c: &SwitchContext) -> bool {
+        if (self.while_mouse_pressed && c.button_held) || self.hold_modifier.is_some_and(|m| !c.modifiers.contains(&m)) {
+            return false;
+        }
+        let blocked = (self.in_corners && c.in_corner)
+            || (self.in_full_screen && c.full_screen)
+            || (self.in_maximized && c.maximized);
+        !blocked || (self.double_tap_override && c.double_tap)
+    }
 }
 
 /// Accelerators as `Ctrl+Alt+Shift+Meta+<KeyboardEvent.code>` (modifiers in that order),
@@ -356,7 +421,7 @@ impl Default for ModifierMap {
 impl Default for NetworkSettings {
     fn default() -> Self {
         // Not ShareMouse's 1046/6555, so both apps can run side by side.
-        Self { interface: None, discovery_port: 47820, session_port: 47821 }
+        Self { interface: None, discovery_port: 47820, session_port: 47821, password: String::new() }
     }
 }
 
@@ -419,6 +484,32 @@ mod tests {
         assert_eq!(panic("Escape", MAX_PANIC_COUNT + 1).validate(), Err(DomainError::PanicCount(MAX_PANIC_COUNT)));
         assert_eq!(panic(" ", 2).validate(), Err(DomainError::PanicKey));
         assert_eq!(panic("Ctrl+Escape", 2).validate(), Err(DomainError::PanicKey));
+    }
+
+    #[test]
+    fn prevent_switch_rules() {
+        let p = PreventSwitch { in_corners: true, double_tap_override: true, ..Default::default() };
+        assert!(p.allows(&SwitchContext::default()));
+        assert!(!p.allows(&SwitchContext { button_held: true, double_tap: true, ..Default::default() }));
+        assert!(!p.allows(&SwitchContext { in_corner: true, ..Default::default() }));
+        assert!(p.allows(&SwitchContext { in_corner: true, double_tap: true, ..Default::default() }));
+        let held = PreventSwitch { hold_modifier: Some(Modifier::Control), ..Default::default() };
+        assert!(!held.allows(&SwitchContext::default()));
+        assert!(held.allows(&SwitchContext { modifiers: vec![Modifier::Control], ..Default::default() }));
+    }
+
+    #[test]
+    fn shared_settings_newer_wins_master_wins_ties() {
+        let mut s = Settings::default();
+        let mut edit = s.shared();
+        edit.display_settings.wrap_around = true;
+        assert!(!s.apply_shared(0, edit.clone(), false));
+        assert!(s.apply_shared(0, edit.clone(), true));
+        assert!(!s.apply_shared(0, edit.clone(), true), "same content, same version: nothing to do");
+        edit.display_settings.equalize = true;
+        assert!(s.apply_shared(3, edit, false));
+        assert_eq!((s.sync_version, s.display_settings.equalize), (3, true));
+        assert!(!s.apply_shared(2, Settings::default().shared(), true));
     }
 
     #[test]

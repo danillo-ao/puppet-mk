@@ -1,7 +1,8 @@
 //! LAN discovery: a small JSON beacon broadcast over UDP, like ShareMouse's UDP 1046
-//! announce. Sessions (input, clipboard, files) will run over QUIC on `session_port`.
+//! announce. Sessions (input, clipboard, settings) run over TCP on `session_port`.
 
 mod interfaces;
+pub mod session;
 
 use std::{
     net::{Ipv4Addr, SocketAddr, UdpSocket},

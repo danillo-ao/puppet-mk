@@ -15,9 +15,18 @@ gethostname.workspace = true
 socket2.workspace = true
 if-addrs.workspace = true
 auto-launch.workspace = true
+arboard.workspace = true
+chacha20poly1305.workspace = true
+pbkdf2.workspace = true
+sha2.workspace = true
+getrandom.workspace = true
 
 # Localized interface names ("Wi-Fi") for the network filter.
 [target.'cfg(target_os = "macos")'.dependencies]
 system-configuration.workspace = true
 # AXIsProcessTrustedWithOptions takes a CFDictionary.
 core-foundation.workspace = true
+core-graphics.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
