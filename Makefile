@@ -2,6 +2,7 @@
 # macOS on a Mac, Windows on a Windows box (Git Bash + make). Linux builds are deferred.
 #
 #   make dev               run the desktop app with hot reload
+#   make stop              kill a leftover `make dev` (frees port 1420)
 #   make test              Rust tests + frontend type-check/build
 #   make build             bundle for the current OS
 #   make cert              (macOS, once) create the stable self-signed signing identity
@@ -45,7 +46,7 @@ ifeq (release,$(firstword $(MAKECMDGOALS)))
   endif
 endif
 
-.PHONY: install dev test sidecar build cert updater-key release guard-os
+.PHONY: install dev stop test sidecar build cert updater-key release guard-os
 
 install:
 	pnpm --dir $(DESKTOP) install --frozen-lockfile
@@ -59,6 +60,15 @@ sidecar:
 dev: install
 	$(MAKE) sidecar DEBUG=1
 	pnpm --dir $(DESKTOP) tauri dev
+
+# Kill a leftover `make dev`: the Vite server on 1420 and the debug app + sidecar (never the installed app).
+stop:
+ifeq ($(OS),windows)
+	powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 1420 -State Listen -EA 0 | ForEach-Object { Stop-Process -Id $$_.OwningProcess -Force }; Get-Process puppet-mk,puppet-mkd -EA 0 | ? Path -like '*\target\debug\*' | Stop-Process -Force"
+else
+	@lsof -ti tcp:1420 -sTCP:LISTEN | xargs kill 2>/dev/null || true
+	@pkill -f 'target/debug/puppet-mk' || true
+endif
 
 test: install
 	$(MAKE) sidecar DEBUG=1
