@@ -21,14 +21,22 @@ UPDATER_KEY  ?= $(HOME)/.tauri/puppet-mk-updater.key
 SIGN_UPDATES  = TAURI_SIGNING_PRIVATE_KEY="$$(cat "$(UPDATER_KEY)")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
 UPDATES_DIR   = target/release/updater/$(VERSION)
 
-UNAME  := $(shell uname -s)
+# Windows sets OS=Windows_NT in every shell; uname only exists inside Git Bash.
+ifeq ($(OS),Windows_NT)
+  ifeq ($(MSYSTEM),)
+    $(error On Windows, run make from Git Bash: the recipes need bash, and cmd/PowerShell fall back to cmd.exe)
+  endif
+  UNAME := Windows
+else
+  UNAME := $(shell uname -s)
+endif
 TRIPLE  = $(shell rustc --print host-tuple)
 ifeq ($(UNAME),Darwin)
   OS := macos
   BUNDLES := app,dmg
   ARTIFACTS = target/release/bundle/dmg/*.dmg
   UPDATE_BUNDLE = target/release/bundle/macos/*.app.tar.gz
-else ifneq (,$(findstring MINGW,$(UNAME))$(findstring MSYS,$(UNAME)))
+else ifeq ($(UNAME),Windows)
   OS := windows
   BUNDLES := nsis
   ARTIFACTS = target/release/bundle/nsis/*.exe
