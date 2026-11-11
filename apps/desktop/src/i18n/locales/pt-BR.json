@@ -21,7 +21,7 @@
     "displays": {
       "title": "Telas",
       "lead": "Organize as telas do jeito que elas estão na sua mesa.",
-      "empty": "Suas telas aparecem aqui assim que um segundo cliente se conectar."
+      "empty": "As telas dos outros clientes aparecem aqui assim que eles estiverem na rede."
     },
     "network": {
       "title": "Rede",
@@ -115,5 +115,31 @@
     "macos": "macOS",
     "windows": "Windows",
     "linux": "Linux"
+  },
+  "displays": {
+    "arrangeHint": "Arraste uma tela para onde ela fica na sua mesa; ela se encaixa na borda mais próxima. As setas movem a tela em foco.",
+    "activeProfile": "Editando o perfil “{{name}}”. As mudanças são salvas nele.",
+    "reading": "Lendo as telas…",
+    "canvas": "Disposição das telas",
+    "boxLabel": "{{name}}, {{owner}}, {{size}} pixels. As setas movem a tela.",
+    "info": "{{name}}\n{{size}} pixels · escala {{scale}}%\nComputador: {{owner}}",
+    "useTitle": "Telas dos fantoches",
+    "useOn": "Em uso. O cursor pode entrar nesta tela.",
+    "useOff": "Ignorada. O cursor pula esta tela; o fantoche continua mostrando-a.",
+    "switching": "Troca de tela",
+    "wrap_around": "Dar a volta nas telas",
+    "wrap_aroundHint": "Ao sair da última tela de um lado, o cursor entra pelo lado oposto.",
+    "equalize": "Igualar tamanhos das telas",
+    "equalizeHint": "Telas de tamanhos diferentes se alinham borda a borda, então toda a borda atravessa e o cursor mantém a altura relativa.",
+    "profiles": "Perfis",
+    "profilesHint": "Salve disposições, como mesa e dock, e alterne entre elas com um clique.",
+    "profileCount_one": "{{count}} tela",
+    "profileCount_other": "{{count}} telas",
+    "active": "Ativo",
+    "activate": "Usar",
+    "deleteProfile": "Excluir o perfil {{name}}",
+    "profileName": "Nome do perfil",
+    "saveProfile": "Salvar disposição atual",
+    "overwrite": "Substituir perfil"
   }
 }

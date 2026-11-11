@@ -21,7 +21,7 @@
     "displays": {
       "title": "Displays",
       "lead": "Arrange the screens the way they sit on your desk.",
-      "empty": "Your screens appear here once a second client connects."
+      "empty": "Other clients' screens appear here once they are on the network."
     },
     "network": {
       "title": "Network",
@@ -115,5 +115,31 @@
     "macos": "macOS",
     "windows": "Windows",
     "linux": "Linux"
+  },
+  "displays": {
+    "arrangeHint": "Drag a screen to where it sits on your desk; it snaps to the nearest edge. Arrow keys nudge the focused screen.",
+    "activeProfile": "Editing profile “{{name}}”. Changes are saved into it.",
+    "reading": "Reading screens…",
+    "canvas": "Screen arrangement",
+    "boxLabel": "{{name}}, {{owner}}, {{size}} pixels. Arrow keys move it.",
+    "info": "{{name}}\n{{size}} pixels · scale {{scale}}%\nComputer: {{owner}}",
+    "useTitle": "Puppet screens",
+    "useOn": "In use. The cursor can move onto this screen.",
+    "useOff": "Ignored. The cursor skips this screen; the puppet keeps showing it.",
+    "switching": "Switching",
+    "wrap_around": "Wrap around screens",
+    "wrap_aroundHint": "Leaving the last screen on one side brings the cursor in on the opposite side.",
+    "equalize": "Equalize screen sizes",
+    "equalizeHint": "Screens of different sizes line up edge to edge, so the whole border crosses and the cursor keeps its relative height.",
+    "profiles": "Profiles",
+    "profilesHint": "Save arrangements, such as desk and docked, and switch between them in one click.",
+    "profileCount_one": "{{count}} screen",
+    "profileCount_other": "{{count}} screens",
+    "active": "Active",
+    "activate": "Use",
+    "deleteProfile": "Delete profile {{name}}",
+    "profileName": "Profile name",
+    "saveProfile": "Save current layout",
+    "overwrite": "Replace profile"
   }
 }

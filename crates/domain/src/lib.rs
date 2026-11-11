@@ -7,7 +7,7 @@ pub mod network;
 pub mod settings;
 
 pub use client::{Client, ClientId, Mode, Os};
-pub use display::{Display, DisplayId, Edge, Layout, Point, Profile, Rect};
+pub use display::{Display, DisplayId, DisplaySettings, Edge, Layout, Point, Profile, Rect, ReturnPoints};
 pub use network::{NetworkInterface, Peer, allowed_interfaces};
 pub use settings::{
     ClientSettings, GeneralSettings, MAX_FILE_TRANSFER_MB, MacosSettings, Modifier, ModifierMap, NetworkSettings, Settings,
@@ -27,4 +27,12 @@ pub enum DomainError {
     NotAPuppet(String),
     #[error("that puppet is not in the list")]
     UnknownPuppet,
+    #[error("that display is not in the layout")]
+    UnknownDisplay,
+    #[error("only puppet displays can be turned off")]
+    OwnDisplay,
+    #[error("a profile needs a name")]
+    ProfileName,
+    #[error("that profile does not exist")]
+    UnknownProfile,
 }

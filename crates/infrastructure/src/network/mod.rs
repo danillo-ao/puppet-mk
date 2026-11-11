@@ -123,7 +123,8 @@ impl Discovery for UdpDiscovery {
     }
 
     fn next(&self) -> AppResult<Option<Heard>> {
-        let mut buf = [0u8; 2048];
+        // Room for a client with several displays; LAN UDP fragments larger datagrams fine.
+        let mut buf = [0u8; 8192];
         let (n, from) = match self.socket.recv_from(&mut buf) {
             Ok(got) => got,
             Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {
@@ -176,13 +177,13 @@ mod tests {
     fn filter_on_a_missing_interface_announces_nothing() {
         let d = UdpDiscovery::bind(0, "a".into(), Some("no-such-if0".into())).unwrap();
         assert!(d.allowed().unwrap().is_empty());
-        let me = Client { id: ClientId("a".into()), name: "a".into(), os: Os::Linux, mode: Mode::Puppet };
+        let me = Client { id: ClientId("a".into()), name: "a".into(), os: Os::Linux, mode: Mode::Puppet, displays: vec![] };
         assert!(d.announce(&me).is_ok());
     }
 
     #[test]
     fn probe_is_answered_to_the_exact_source() {
-        let c = |id: &str| Client { id: ClientId(id.into()), name: id.into(), os: Os::Linux, mode: Mode::Puppet };
+        let c = |id: &str| Client { id: ClientId(id.into()), name: id.into(), os: Os::Linux, mode: Mode::Puppet, displays: vec![] };
         let puppet = UdpDiscovery::bind(0, "p".into(), None).unwrap();
         let master = UdpDiscovery::bind(0, "m".into(), None).unwrap();
         let to = |d: &UdpDiscovery| SocketAddr::from((Ipv4Addr::LOCALHOST, d.socket.local_addr().unwrap().port()));
@@ -197,7 +198,7 @@ mod tests {
 
     #[test]
     fn beacon_round_trip_and_rejects_garbage() {
-        let me = Client { id: ClientId("a".into()), name: "a".into(), os: Os::Linux, mode: Mode::Master };
+        let me = Client { id: ClientId("a".into()), name: "a".into(), os: Os::Linux, mode: Mode::Master, displays: vec![] };
         let bytes = encode(&me, Signal::Restart).unwrap();
         assert_eq!(parse_beacon(&bytes), Some((me.clone(), Signal::Restart)));
         // Announces from before the signal field existed still parse.

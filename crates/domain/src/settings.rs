@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Client, ClientId, DomainError, Layout, Mode, Os, Peer, Profile};
+use crate::{Client, ClientId, DisplayId, DisplaySettings, DomainError, Layout, Mode, Os, Peer, Profile, Rect, Display};
 
 /// Spec 3: files and images up to 200 MB. Also the default.
 pub const MAX_FILE_TRANSFER_MB: u32 = 200;
@@ -21,8 +21,13 @@ pub struct Settings {
     pub macos: MacosSettings,
     pub network: NetworkSettings,
     pub general: GeneralSettings,
+    /// The live arrangement of every known display (spec 4).
     pub layout: Layout,
+    pub display_settings: DisplaySettings,
     pub profiles: Vec<Profile>,
+    /// The profile `layout` was loaded from; edits to the layout are saved into it too,
+    /// like ShareMouse's layouts. `None` when no profile is active.
+    pub active_profile: Option<String>,
     /// Master only: the puppets it manages, with their last known address (spec 3 §3).
     pub puppets: Vec<Peer>,
 }
@@ -41,6 +46,97 @@ impl Settings {
 
     pub fn remove_puppet(&mut self, id: &ClientId) {
         self.puppets.retain(|p| &p.client.id != id);
+        self.layout.displays.retain(|d| &d.client != id);
+        self.commit_layout();
+    }
+
+    /// Refresh the layout from this machine's monitors and the clients heard on the LAN:
+    /// a master shows its managed puppets, a puppet shows the master. Clients not heard
+    /// keep their last known displays.
+    pub fn sync_displays(&mut self, local: Vec<Display>, heard: &[Peer]) {
+        let me = self.client.id.clone();
+        self.layout.sync(&me, &local);
+        self.client.displays = local;
+        let master = self.client.mode == Mode::Master;
+        for peer in heard {
+            let c = &peer.client;
+            let managed = self.puppets.iter_mut().find(|p| p.client.id == c.id);
+            let relevant = if master { managed.is_some() } else { c.mode == Mode::Master };
+            if !relevant || c.id == me {
+                continue;
+            }
+            if let Some(p) = managed {
+                *p = peer.clone();
+            }
+            self.layout.sync(&c.id, &c.displays);
+        }
+        self.commit_layout();
+    }
+
+    /// Drag-and-drop: both modes may arrange (spec 4). Snaps like ShareMouse; returns the
+    /// place it landed.
+    pub fn move_display(&mut self, id: &DisplayId, x: f64, y: f64) -> Result<Rect, DomainError> {
+        let want = Rect { x, y, ..self.layout.get(id).ok_or(DomainError::UnknownDisplay)?.bounds };
+        let at = self.layout.snap(id, want);
+        self.display_mut(id)?.bounds = at;
+        self.commit_layout();
+        Ok(at)
+    }
+
+    /// Master only, puppet displays only: a disabled display is skipped when switching, the
+    /// puppet itself is untouched (spec 4).
+    pub fn set_display_enabled(&mut self, id: &DisplayId, enabled: bool) -> Result<(), DomainError> {
+        self.ensure_master()?;
+        let me = self.client.id.clone();
+        let d = self.display_mut(id)?;
+        if d.client == me {
+            return Err(DomainError::OwnDisplay);
+        }
+        d.enabled = enabled;
+        self.commit_layout();
+        Ok(())
+    }
+
+    /// Save the current layout as `name` (replacing a profile of that name) and make it active.
+    pub fn save_profile(&mut self, name: &str) -> Result<(), DomainError> {
+        self.ensure_master()?;
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(DomainError::ProfileName);
+        }
+        self.profiles.retain(|p| p.name != name);
+        self.profiles.push(Profile { name: name.into(), layout: self.layout.clone() });
+        self.active_profile = Some(name.into());
+        Ok(())
+    }
+
+    /// Toggle to a saved profile: its arrangement becomes the live layout.
+    pub fn activate_profile(&mut self, name: &str) -> Result<(), DomainError> {
+        self.ensure_master()?;
+        let p = self.profiles.iter().find(|p| p.name == name).ok_or(DomainError::UnknownProfile)?;
+        self.layout = p.layout.clone();
+        self.active_profile = Some(p.name.clone());
+        Ok(())
+    }
+
+    /// The live layout stays as it is; it just stops being saved into the deleted profile.
+    pub fn delete_profile(&mut self, name: &str) -> Result<(), DomainError> {
+        self.ensure_master()?;
+        self.profiles.retain(|p| p.name != name);
+        if self.active_profile.as_deref() == Some(name) {
+            self.active_profile = None;
+        }
+        Ok(())
+    }
+
+    fn display_mut(&mut self, id: &DisplayId) -> Result<&mut Display, DomainError> {
+        self.layout.displays.iter_mut().find(|d| &d.id == id).ok_or(DomainError::UnknownDisplay)
+    }
+
+    fn commit_layout(&mut self) {
+        if let Some(p) = self.profiles.iter_mut().find(|p| Some(&p.name) == self.active_profile.as_ref()) {
+            p.layout.clone_from(&self.layout);
+        }
     }
 
     pub fn managed_puppet(&self, id: &ClientId) -> Result<&Peer, DomainError> {
@@ -120,6 +216,7 @@ impl Default for Settings {
                 name: String::new(),
                 os: Os::current(),
                 mode: Mode::default(),
+                displays: Vec::new(),
             },
             initialized: false,
             sync_version: 0,
@@ -128,7 +225,9 @@ impl Default for Settings {
             network: NetworkSettings::default(),
             general: GeneralSettings::default(),
             layout: Layout::default(),
+            display_settings: DisplaySettings::default(),
             profiles: Vec::new(),
+            active_profile: None,
             puppets: Vec::new(),
         }
     }
@@ -207,7 +306,7 @@ mod tests {
     #[test]
     fn master_manages_puppets() {
         let peer = |id: &str, mode| Peer {
-            client: Client { id: ClientId(id.into()), name: id.into(), os: Os::Linux, mode },
+            client: Client { id: ClientId(id.into()), name: id.into(), os: Os::Linux, mode, displays: vec![] },
             address: [10, 0, 0, 2].into(),
         };
         let mut s = Settings::default();
@@ -226,5 +325,77 @@ mod tests {
         assert!(s.managed_puppet(&ClientId("p".into())).is_ok());
         s.remove_puppet(&ClientId("p".into()));
         assert_eq!(s.managed_puppet(&ClientId("p".into())), Err(DomainError::UnknownPuppet));
+    }
+
+    fn display(id: &str, client: &str, x: f64) -> Display {
+        Display {
+            id: DisplayId(id.into()),
+            client: ClientId(client.into()),
+            name: id.into(),
+            bounds: Rect { x, y: 0.0, w: 100.0, h: 100.0 },
+            scale: 1.0,
+            enabled: true,
+        }
+    }
+
+    fn master_with_puppet() -> Settings {
+        let client = |id: &str, mode| Client {
+            id: ClientId(id.into()),
+            name: id.into(),
+            os: Os::Macos,
+            mode,
+            displays: vec![display(&format!("{id}1"), id, 0.0)],
+        };
+        let mut s = Settings { client: client("m", Mode::Master), ..Default::default() };
+        let peer = |id| Peer { client: client(id, Mode::Puppet), address: [10, 0, 0, 2].into() };
+        s.add_puppet(peer("p")).unwrap();
+        let (peer, stranger) = (peer("p"), peer("x"));
+        s.sync_displays(vec![display("m1", "m", 0.0)], &[peer, stranger]);
+        s
+    }
+
+    #[test]
+    fn master_sees_only_managed_puppets() {
+        let s = master_with_puppet();
+        let ids: Vec<_> = s.layout.displays.iter().map(|d| d.id.0.as_str()).collect();
+        assert_eq!(ids, ["m1", "p1"]);
+        assert_eq!(s.client.displays.len(), 1);
+    }
+
+    #[test]
+    fn only_the_master_turns_puppet_displays_off() {
+        let mut s = master_with_puppet();
+        let (p1, m1) = (DisplayId("p1".into()), DisplayId("m1".into()));
+        s.set_display_enabled(&p1, false).unwrap();
+        assert!(!s.layout.get(&p1).unwrap().enabled);
+        assert_eq!(s.set_display_enabled(&m1, false), Err(DomainError::OwnDisplay));
+        assert_eq!(s.set_display_enabled(&DisplayId("?".into()), false), Err(DomainError::UnknownDisplay));
+        s.client.mode = Mode::Puppet;
+        assert_eq!(s.set_display_enabled(&p1, true), Err(DomainError::NotMaster));
+    }
+
+    #[test]
+    fn profiles_save_toggle_and_follow_edits() {
+        let mut s = master_with_puppet();
+        let p1 = DisplayId("p1".into());
+        assert_eq!(s.save_profile("  "), Err(DomainError::ProfileName));
+        s.save_profile("Desk").unwrap();
+        s.save_profile("Sofa").unwrap();
+        // Dropped overlapping m1: snaps to its left.
+        assert_eq!(s.move_display(&p1, -150.0, 0.0).unwrap().x, -100.0);
+
+        s.activate_profile("Desk").unwrap();
+        assert_eq!(s.layout.get(&p1).unwrap().bounds.x, 100.0);
+        // Editing while "Desk" is active saves into Desk, not Sofa.
+        s.set_display_enabled(&p1, false).unwrap();
+        assert!(!s.profiles[0].layout.get(&p1).unwrap().enabled);
+        assert!(s.profiles[1].layout.get(&p1).unwrap().enabled);
+
+        s.delete_profile("Desk").unwrap();
+        assert_eq!((s.profiles.len(), s.active_profile.as_deref()), (1, None));
+        assert_eq!(s.activate_profile("Desk"), Err(DomainError::UnknownProfile));
+
+        s.remove_puppet(&ClientId("p".into()));
+        assert!(s.layout.get(&p1).is_none());
     }
 }

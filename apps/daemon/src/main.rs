@@ -21,7 +21,7 @@ fn main() -> ExitCode {
 fn run() -> puppet_application::AppResult<()> {
     let repo = TomlSettingsRepository::at_default_location()?;
     let settings = repo.load()?;
-    let me = settings.client;
+    let mut me = settings.client;
     eprintln!("puppet-mkd {} — {} ({:?}, {:?})", env!("CARGO_PKG_VERSION"), me.name, me.mode, me.os);
 
     // shortcut: settings are read once; a new interface filter applies after a daemon restart
@@ -31,6 +31,10 @@ fn run() -> puppet_application::AppResult<()> {
     let mut last_announce: Option<Instant> = None;
     loop {
         if settings.behavior.discoverable && last_announce.is_none_or(|t| t.elapsed().as_secs() >= 2) {
+            // Re-read so the beacon carries the displays the UI last stored (spec 4).
+            if let Ok(fresh) = repo.load() {
+                me = fresh.client;
+            }
             // Not fatal: an unplugged cable or Wi-Fi drop must not kill the daemon.
             if let Err(e) = discovery.announce(&me) {
                 eprintln!("announce: {e}");

@@ -1,5 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ClientSettings, MacosSettings, Mode, NetworkInterface, Peer, Settings } from "@/domain/settings";
+import type {
+  ClientSettings,
+  DisplaySettings,
+  MacosSettings,
+  Mode,
+  NetworkInterface,
+  Peer,
+  Settings,
+} from "@/domain/settings";
 
 // Thin adapter over the Tauri commands in src-tauri/src/lib.rs.
 export const backend = {
@@ -17,4 +25,13 @@ export const backend = {
   addPuppetByAddress: (address: string) => invoke<Settings | null>("add_puppet_by_address", { address }),
   removePuppet: (id: string) => invoke<Settings>("remove_puppet", { id }),
   restartPuppet: (id: string) => invoke<void>("restart_puppet", { id }),
+  // ~2.5 s: reads this machine's monitors, then listens for the others' beacons.
+  refreshDisplays: () => invoke<Settings>("refresh_displays"),
+  // The backend snaps the display flush to its nearest neighbour.
+  moveDisplay: (id: string, x: number, y: number) => invoke<Settings>("move_display", { id, x, y }),
+  setDisplayEnabled: (id: string, enabled: boolean) => invoke<Settings>("set_display_enabled", { id, enabled }),
+  setDisplaySettings: (options: DisplaySettings) => invoke<Settings>("set_display_settings", { options }),
+  saveProfile: (name: string) => invoke<Settings>("save_profile", { name }),
+  activateProfile: (name: string) => invoke<Settings>("activate_profile", { name }),
+  deleteProfile: (name: string) => invoke<Settings>("delete_profile", { name }),
 };

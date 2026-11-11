@@ -4,7 +4,8 @@ use std::{
 };
 
 use puppet_domain::{
-    Client, ClientId, ClientSettings, MacosSettings, Mode, Peer, Settings, client::ensure_can_become_master,
+    Client, ClientId, ClientSettings, Display, DomainError, MacosSettings, Mode, Peer, Settings,
+    client::ensure_can_become_master,
 };
 
 use crate::{
@@ -61,6 +62,24 @@ pub fn restart_puppet(repo: &dyn SettingsRepository, discovery: &dyn Discovery, 
     let settings = repo.load()?;
     let puppet = settings.managed_puppet(id)?;
     discovery.send(&settings.client, Signal::Restart, SocketAddr::new(puppet.address, settings.network.discovery_port))
+}
+
+/// Load, apply one domain rule, save. Nothing is written when the rule refuses. Used for
+/// the Display Manager edits (spec 4): move, on/off, profiles, switching options.
+pub fn edit<T>(repo: &dyn SettingsRepository, f: impl FnOnce(&mut Settings) -> Result<T, DomainError>) -> AppResult<Settings> {
+    let mut settings = repo.load()?;
+    f(&mut settings)?;
+    repo.save(&settings)?;
+    Ok(settings)
+}
+
+/// Refresh the layout with this machine's monitors (`local`, from the OS) and the displays
+/// the clients in `heard` announced.
+pub fn sync_displays(repo: &dyn SettingsRepository, local: Vec<Display>, heard: &[Peer]) -> AppResult<Settings> {
+    edit(repo, |s| {
+        s.sync_displays(local, heard);
+        Ok(())
+    })
 }
 
 /// Change this client's mode (first launch, spec 1, or later from settings).
@@ -144,7 +163,7 @@ mod tests {
     }
 
     fn heard(id: &str, mode: Mode, signal: Signal, ip: [u8; 4]) -> Heard {
-        let client = Client { id: ClientId(id.into()), name: id.into(), os: Os::Linux, mode };
+        let client = Client { id: ClientId(id.into()), name: id.into(), os: Os::Linux, mode, displays: vec![] };
         Heard { peer: Peer { client, address: ip.into() }, signal, from: (ip, 40000).into() }
     }
 
@@ -200,7 +219,7 @@ mod tests {
         s.client.id = ClientId("me".into());
         let repo = MemRepo(Mutex::new(s));
         let other_master =
-            Client { id: ClientId("x".into()), name: "x".into(), os: Os::Windows, mode: Mode::Master };
+            Client { id: ClientId("x".into()), name: "x".into(), os: Os::Windows, mode: Mode::Master, displays: vec![] };
 
         assert!(set_mode(&repo, Mode::Master, &[other_master]).is_err());
         assert!(!repo.load().unwrap().initialized);
@@ -219,6 +238,21 @@ mod tests {
 
         let good = ClientSettings { sync_clipboard: false, ..Default::default() };
         assert!(!set_client_settings(&repo, good, MacosSettings::default()).unwrap().behavior.sync_clipboard);
+    }
+
+    #[test]
+    fn refused_edit_is_not_saved() {
+        let repo = MemRepo(Mutex::new(Settings::default()));
+        // A puppet may not create profiles.
+        assert!(edit(&repo, |s| s.save_profile("Desk")).is_err());
+        assert!(repo.load().unwrap().profiles.is_empty());
+        assert!(edit(&repo, |s| {
+            s.display_settings.wrap_around = true;
+            Ok(())
+        })
+        .unwrap()
+        .display_settings
+        .wrap_around);
     }
 
     #[test]

@@ -62,6 +62,7 @@ Mach-O imports and strings of the arm64 slice. (Hopper decompilation was not ava
 | Interface filter | `adaptersCombo` → `adapterIp`; UDP server bound to the chosen adapter | `NetworkSettings.interface` (name, survives DHCP changes); subnet broadcast per allowed interface, beacons from other subnets dropped (spec 2) |
 | Lock screen | LaunchAgent with `LimitLoadToSessionType=LoginWindow` running `ShareMouse -agent YES` + an Authorization plugin | daemon installed as LoginWindow agent (macOS), service (Windows), systemd (Linux) |
 | Layout | monitors keyed by vendor/model/serial; "sublayouts" per monitor configuration; `AutoFixLayout` | `DisplayId`, `Layout`, `Profile` |
+| Display Manager | drag to arrange, snapped flush (`findNearestSnapPosition`); new client auto-placed ("autopos"); hide a display from a layout; layouts add/delete/select, edits saved into the active one; `LoopSwitch` "Wrap around displays"; `EasySwitch` "Equalize display dimensions"; tooltip with pixels, scale, computer | `Layout::{sync, snap, cross}`; `Settings::{move_display, set_display_enabled, save/activate/delete_profile}`; `DisplaySettings {wrap_around, equalize}`; displays travel in the beacon (`Client.displays`) (spec 4) |
 | Switch rules | `CanSwitchCorners`, `CanSwitchFullScreen`, `NoSwitchApps`, `DoubleForceSwitch` | prevent-switch settings (spec 5) |
 | Panic | `PanicKey` = Esc × `PanicCount` 2 | `GeneralSettings.panic_key/panic_count` |
 | Clipboard / files | `DoClbSync`, `DoDnd` | `sync_clipboard`, `file_transfer` (200 MB) |

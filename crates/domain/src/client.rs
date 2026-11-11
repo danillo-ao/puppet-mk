@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::DomainError;
+use crate::{Display, DomainError};
 
 /// Stable per-install identifier, generated once and persisted with the settings.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -42,12 +42,16 @@ impl Os {
 }
 
 /// One Puppet MK instance on the LAN.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Client {
     pub id: ClientId,
     pub name: String,
     pub os: Os,
     pub mode: Mode,
+    /// This machine's monitors as its OS arranges them. Announced in the beacon so every
+    /// client can draw the whole layout (spec 4).
+    #[serde(default)]
+    pub displays: Vec<Display>,
 }
 
 /// Invariant: at most one master on the LAN. Returns the error naming the existing master
@@ -76,7 +80,7 @@ mod tests {
     use super::*;
 
     fn client(id: &str, mode: Mode) -> Client {
-        Client { id: ClientId(id.into()), name: id.into(), os: Os::Macos, mode }
+        Client { id: ClientId(id.into()), name: id.into(), os: Os::Macos, mode, displays: vec![] }
     }
 
     #[test]

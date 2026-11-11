@@ -7,6 +7,38 @@ export interface Client {
   name: string;
   os: Os;
   mode: Mode;
+  /** Its monitors as its own OS arranges them. */
+  displays: Display[];
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Spec 4. Ids are unique across the LAN (client id + monitor name). */
+export interface Display {
+  id: string;
+  client: string;
+  name: string;
+  /** Logical pixels on the shared canvas. */
+  bounds: Rect;
+  /** Native pixels per logical pixel. */
+  scale: number;
+  /** Off = skipped when switching; the machine itself is untouched. */
+  enabled: boolean;
+}
+
+export interface DisplaySettings {
+  wrap_around: boolean;
+  equalize: boolean;
+}
+
+export interface Profile {
+  name: string;
+  layout: { displays: Display[] };
 }
 
 /** A client as heard on the LAN, with the address its packet came from. */
@@ -52,4 +84,8 @@ export interface Settings {
   macos: MacosSettings;
   /** Master only: the puppets it manages (spec 3 §3). */
   puppets: Peer[];
+  layout: { displays: Display[] };
+  display_settings: DisplaySettings;
+  profiles: Profile[];
+  active_profile: string | null;
 }

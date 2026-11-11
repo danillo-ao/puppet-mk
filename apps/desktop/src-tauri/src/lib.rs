@@ -3,7 +3,11 @@
 use std::{net::ToSocketAddrs, time::Duration};
 
 use puppet_application::{AppResult, ports::SettingsRepository, use_cases};
-use puppet_domain::{ClientId, ClientSettings, MacosSettings, Mode, NetworkInterface, Peer, Settings};
+use puppet_domain::{
+    ClientId, ClientSettings, Display, DisplayId, DisplaySettings, MacosSettings, Mode, NetworkInterface, Peer, Rect,
+    Settings,
+};
+use tauri::AppHandle;
 use puppet_infrastructure::{
     network::{UdpDiscovery, list_interfaces},
     persistence::TomlSettingsRepository,
@@ -117,6 +121,89 @@ fn restart_puppet(id: ClientId) -> CmdResult<()> {
     use_cases::restart_puppet(&repo, &discovery, &id).map_err(|e| e.to_string())
 }
 
+/// This machine's monitors, in the OS's own arrangement and logical pixels.
+// shortcut: Tauri's monitor list has no serial number, so the id is the monitor name (plus
+// an index for identical ones); a native adapter can key on vendor/model/serial later.
+fn local_displays(app: &AppHandle, client: &ClientId) -> CmdResult<Vec<Display>> {
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    let mut seen: Vec<String> = Vec::new();
+    Ok(monitors
+        .iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let name = m.name().cloned().unwrap_or_else(|| format!("Display {}", i + 1));
+            let n = seen.iter().filter(|s| **s == name).count();
+            seen.push(name.clone());
+            let id = if n == 0 { format!("{client}/{name}") } else { format!("{client}/{name}#{n}") };
+            let scale = m.scale_factor();
+            let (pos, size) = (m.position(), m.size());
+            Display {
+                id: DisplayId(id),
+                client: client.clone(),
+                name,
+                bounds: Rect {
+                    x: f64::from(pos.x) / scale,
+                    y: f64::from(pos.y) / scale,
+                    w: f64::from(size.width) / scale,
+                    h: f64::from(size.height) / scale,
+                },
+                scale,
+                enabled: true,
+            }
+        })
+        .collect())
+}
+
+/// Re-read this machine's monitors and the displays the other clients announce (~2.5 s scan).
+#[tauri::command]
+async fn refresh_displays(app: AppHandle) -> CmdResult<Settings> {
+    let repo = repo()?;
+    let me = repo.load().map_err(|e| e.to_string())?.client.id;
+    let local = local_displays(&app, &me)?;
+    blocking(move || {
+        let heard = scan_peers().map_err(|e| e.to_string())?;
+        use_cases::sync_displays(&repo, local, &heard).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+fn edit<T>(f: impl FnOnce(&mut Settings) -> Result<T, puppet_domain::DomainError>) -> CmdResult<Settings> {
+    use_cases::edit(&repo()?, f).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn move_display(id: DisplayId, x: f64, y: f64) -> CmdResult<Settings> {
+    edit(|s| s.move_display(&id, x, y))
+}
+
+#[tauri::command]
+fn set_display_enabled(id: DisplayId, enabled: bool) -> CmdResult<Settings> {
+    edit(|s| s.set_display_enabled(&id, enabled))
+}
+
+#[tauri::command]
+fn set_display_settings(options: DisplaySettings) -> CmdResult<Settings> {
+    edit(|s| {
+        s.display_settings = options;
+        Ok(())
+    })
+}
+
+#[tauri::command]
+fn save_profile(name: String) -> CmdResult<Settings> {
+    edit(|s| s.save_profile(&name))
+}
+
+#[tauri::command]
+fn activate_profile(name: String) -> CmdResult<Settings> {
+    edit(|s| s.activate_profile(&name))
+}
+
+#[tauri::command]
+fn delete_profile(name: String) -> CmdResult<Settings> {
+    edit(|s| s.delete_profile(&name))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -131,7 +218,14 @@ pub fn run() {
             add_puppet,
             add_puppet_by_address,
             remove_puppet,
-            restart_puppet
+            restart_puppet,
+            refresh_displays,
+            move_display,
+            set_display_enabled,
+            set_display_settings,
+            save_profile,
+            activate_profile,
+            delete_profile
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::Client;
 
 /// A client as heard on the LAN: what it announced plus the address the packet came from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Peer {
     pub client: Client,
     pub address: IpAddr,

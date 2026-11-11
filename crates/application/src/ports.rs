@@ -54,6 +54,9 @@ pub enum InputEvent {
 
 /// Master side: grabs the physical devices. While `grab(true)`, local events are
 /// swallowed and the cursor is frozen/hidden (ShareMouse: CGEventTap + cursor detach).
+/// Windows parks the cursor at the screen centre to keep reading deltas; the adapter must
+/// hide it there (spec 4 quality). On `grab(false)` the cursor goes back to the point the
+/// switcher hands it (`ReturnPoints`), not to where it was parked.
 pub trait InputCapture: Send {
     fn grab(&mut self, exclusive: bool) -> AppResult<()>;
     fn next_event(&mut self) -> AppResult<InputEvent>;
