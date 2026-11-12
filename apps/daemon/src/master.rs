@@ -46,8 +46,10 @@ enum Out {
     Send(ClientId, Msg),
     /// The cursor just left this machine: its clipboard is now the one to share.
     LeftHome,
+    /// This machine's clipboard as read after a `LeftHome` (generation, content, fingerprint).
+    Local(u64, Content, u64),
     /// A puppet's clipboard, now on this machine's too: share it on, that puppet has it.
-    Adopt(ClientId, Content),
+    Adopt(ClientId, Content, u64),
 }
 
 struct Master {
@@ -160,32 +162,63 @@ impl Master {
         (self.sync_clipboard.load(Ordering::Relaxed), self.file_transfer.load(Ordering::Relaxed))
     }
 
-    /// Writes in order; reads this machine's clipboard here, off the capture thread.
+    /// Writes in order. The clipboard is read on its own thread: reading and hashing an image
+    /// takes long enough that the Enter (and every move after it) waiting on it was the stall
+    /// at the border (spec 10). ShareMouse keeps a clipboard watcher apart from switching too.
     fn send_loop(self: Arc<Self>, rx: mpsc::Receiver<Out>) {
-        // The latest clipboard and what each puppet already has.
-        let mut clip: Option<Content> = None;
+        // The latest clipboard with its fingerprint, and what each puppet already has.
+        let mut clip: Option<(Content, u64)> = None;
         let mut sent: HashMap<ClientId, u64> = HashMap::new();
-        for out in rx {
+        // The puppet under the cursor, and which clipboard read is still current.
+        let mut here: Option<ClientId> = None;
+        let mut generation = 0u64;
+        let offer = |id: &ClientId, clip: &Option<(Content, u64)>, sent: &mut HashMap<ClientId, u64>| {
             let (text, rich) = self.clip_kinds();
+            if let Some((c, fp)) = clip
+                && (if c.is_text() { text } else { rich })
+                && sent.get(id) != Some(fp)
+            {
+                sent.insert(id.clone(), *fp);
+                self.share(id, c);
+            }
+        };
+        for out in rx {
             match out {
                 Out::LeftHome => {
-                    if let Some(local) = clipboard::read(text, rich) {
-                        clip = Some(local);
+                    generation += 1;
+                    let (tx, g, (text, rich)) = (self.out.clone(), generation, self.clip_kinds());
+                    thread::spawn(move || {
+                        if let Some(c) = clipboard::read(text, rich) {
+                            let fp = c.fingerprint();
+                            let _ = tx.send(Out::Local(g, c, fp));
+                        }
+                    });
+                }
+                // An older read lost to a newer one or to a puppet's clipboard adopted since.
+                Out::Local(g, ..) if g != generation => {}
+                Out::Local(_, c, fp) => {
+                    clip = Some((c, fp));
+                    if let Some(id) = &here {
+                        offer(id, &clip, &mut sent);
                     }
                 }
-                Out::Adopt(id, content) => {
-                    sent.insert(id, content.fingerprint());
-                    clip = Some(content);
+                Out::Adopt(id, content, fp) => {
+                    generation += 1;
+                    sent.insert(id, fp);
+                    clip = Some((content, fp));
                 }
                 Out::Send(id, msg) => {
-                    if let (Msg::Enter { .. }, Some(c)) = (&msg, &clip)
-                        && (if c.is_text() { text } else { rich })
-                        && sent.get(&id) != Some(&c.fingerprint())
-                    {
-                        sent.insert(id.clone(), c.fingerprint());
-                        self.share(&id, c);
+                    let enter = matches!(msg, Msg::Enter { .. });
+                    if enter {
+                        here = Some(id.clone());
+                    } else if matches!(msg, Msg::Leave) && here.as_ref() == Some(&id) {
+                        here = None;
                     }
                     self.send(&id, &msg);
+                    // Right behind the Enter, still ahead of any key the user presses there.
+                    if enter {
+                        offer(&id, &clip, &mut sent);
+                    }
                 }
             }
         }
@@ -280,7 +313,9 @@ impl Master {
     fn adopt(&self, from: &ClientId, content: Content) {
         let (text, rich) = self.clip_kinds();
         let local = clipboard::put(&content, text, rich).unwrap_or(content);
-        let _ = self.out.send(Out::Adopt(from.clone(), local));
+        // Hashed here, on the session reader, so the sender never stalls on a big image.
+        let fp = local.fingerprint();
+        let _ = self.out.send(Out::Adopt(from.clone(), local, fp));
     }
 
     fn on_message(&self, from: &ClientId, msg: Msg) {

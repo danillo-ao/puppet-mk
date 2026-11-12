@@ -135,7 +135,9 @@ impl Puppet {
     }
 
     fn adopt(&self, c: Content, b: &ClientSettings) {
-        *self.clip.lock().unwrap() = clipboard::put(&c, b.sync_clipboard, b.file_transfer).map(|c| c.fingerprint());
+        // Lock before writing: a Leave's clipboard read still running must finish first.
+        let mut clip = self.clip.lock().unwrap();
+        *clip = clipboard::put(&c, b.sync_clipboard, b.file_transfer).map(|c| c.fingerprint());
     }
 
     fn display(&self, id: &puppet_domain::DisplayId) -> Option<Display> {
@@ -177,16 +179,20 @@ impl Puppet {
                     i.release_all();
                 }
                 drop(injector);
-                // What was copied here goes back with the cursor.
-                if let Some(c) = clipboard::read(behavior.sync_clipboard, behavior.file_transfer) {
+                // What was copied here goes back with the cursor. Read on its own thread so a
+                // quick return's Enter does not wait on it (spec 10); holding `clip` keeps an
+                // `adopt` arriving meanwhile ordered after this read.
+                let p = self.clone();
+                thread::spawn(move || {
+                    let mut clip = p.clip.lock().unwrap();
+                    let Some(c) = clipboard::read(behavior.sync_clipboard, behavior.file_transfer) else { return };
                     let fp = Some(c.fingerprint());
-                    let mut clip = self.clip.lock().unwrap();
                     if *clip != fp {
                         *clip = fp;
                         drop(clip);
-                        self.share(c, limit(&behavior));
+                        p.share(c, limit(&behavior));
                     }
-                }
+                });
             }
             Msg::Clipboard(text) if behavior.sync_clipboard => self.adopt(Content::Text(text), &behavior),
             Msg::ClipboardData { id, kind, size } if behavior.file_transfer => {

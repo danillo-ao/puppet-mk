@@ -283,8 +283,11 @@ impl Switcher {
     }
 
     fn local_motion(&mut self, at: Point, dx: f64, dy: f64, now: Instant, env: &dyn Env, out: &mut Vec<Action>) {
-        let Some(os) = self.cfg.local.iter().find(|d| inside(&d.bounds, at, 1.0)) else { return };
+        // The display under the cursor, else the nearest one: a fast move can report a point
+        // past the border (Windows hook), which is pushing on it, not a move to drop.
+        let Some(os) = self.cfg.local.iter().min_by(|a, b| gap(&a.bounds, at).total_cmp(&gap(&b.bounds, at))) else { return };
         let b = os.bounds;
+        let at = Point { x: at.x.clamp(b.x, b.x + b.w - 1.0), y: at.y.clamp(b.y, b.y + b.h - 1.0) };
         let Some(ld) = self.cfg.layout.get(&os.id) else { return };
         let (from, p) = (ld.id.clone(), Point { x: ld.bounds.x + at.x - b.x, y: ld.bounds.y + at.y - b.y });
         self.last_local = Some(p);
@@ -483,6 +486,13 @@ fn inside(b: &Rect, p: Point, slack: f64) -> bool {
     p.x >= b.x - slack && p.x < b.x + b.w + slack && p.y >= b.y - slack && p.y < b.y + b.h + slack
 }
 
+/// How far `p` is from the pixels of `b` (0 on it).
+fn gap(b: &Rect, p: Point) -> f64 {
+    let dx = (b.x - p.x).max(p.x - (b.x + b.w - 1.0)).max(0.0);
+    let dy = (b.y - p.y).max(p.y - (b.y + b.h - 1.0)).max(0.0);
+    dx.hypot(dy)
+}
+
 fn in_corner(b: &Rect, p: Point) -> bool {
     let near_x = p.x - b.x < CORNER || b.x + b.w - p.x <= CORNER;
     let near_y = p.y - b.y < CORNER || b.y + b.h - p.y <= CORNER;
@@ -575,6 +585,16 @@ mod tests {
             vec![Action::Send(p, Msg::Leave), Action::Release(Point { x: 599.0, y: 80.0 }), Action::SetCapsLock(false)]
         );
         assert!(!s.is_remote());
+    }
+
+    #[test]
+    fn a_move_reported_past_the_border_still_crosses() {
+        let mut s = switcher();
+        // Windows reports where a fast move would land, beyond the screen.
+        let (swallow, out) = motion(&mut s, 612.0, 80.0, 12.0, 0.0);
+        let enter = Msg::Enter { display: DisplayId("p1".into()), x: 0.0, y: 30.0, caps_lock: true };
+        assert!(swallow);
+        assert_eq!(out, vec![Action::Grab, Action::Send(ClientId("p".into()), enter)]);
     }
 
     #[test]
