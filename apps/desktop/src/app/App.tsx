@@ -37,7 +37,11 @@ export type SectionProps = {
 
 export function App() {
   const { t, i18n } = useTranslation();
-  const [active, setActive] = useState<SectionId>("dashboard");
+  // The tray reopens a closed window at a section through the URL hash (tray.rs `show`).
+  const [active, setActive] = useState<SectionId>(() => {
+    const hash = location.hash.slice(1);
+    return sections.some((s) => s.id === hash) ? (hash as SectionId) : "dashboard";
+  });
   const [settings, setSettings] = useState<Settings | null>(null);
 
   const fail = (e: unknown) => {

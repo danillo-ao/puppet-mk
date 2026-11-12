@@ -249,11 +249,11 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .setup(|app| Ok(tray::setup(app.handle())?))
-        // Spec 7: the tray keeps the app alive; closing the window only hides it.
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+        // Closing the window frees it and its web view; the tray and puppet-mkd keep running.
+        .on_window_event(|_window, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::WindowEvent::CloseRequested { .. } = _event {
+                let _ = tauri::Manager::app_handle(_window).set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -287,7 +287,13 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|_app, _event| {
-            // macOS: clicking the Dock icon brings the hidden window back.
+            // Spec 7: the tray keeps the app alive once the last window is closed (`code: None`);
+            // the tray's Quit (`app.exit`) still exits.
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = _event {
+                api.prevent_exit();
+                return;
+            }
+            // macOS: clicking the Dock icon brings the window back.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
                 tray::show(_app, None);

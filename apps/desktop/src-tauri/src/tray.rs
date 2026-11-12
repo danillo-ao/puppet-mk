@@ -127,15 +127,25 @@ pub fn set_language(app: &AppHandle, language: &str) {
     *tray.shown.lock().unwrap() = None;
 }
 
-/// Brings the window back (closing it only hides it) and, if asked, switches its section.
+/// Brings the window back, opening it again if it was closed, and, if asked, switches its section.
 pub fn show(app: &AppHandle, section: Option<&str>) {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        if let Some(section) = section {
+            let _ = app.emit("navigate", section);
+        }
+        return;
     }
-    if let Some(section) = section {
-        let _ = app.emit("navigate", section);
+    // A new page is not listening yet, so the section goes in the URL (App.tsx reads it).
+    let mut config = app.config().app.windows[0].clone();
+    config.url = tauri::WebviewUrl::App(format!("index.html#{}", section.unwrap_or_default()).into());
+    match tauri::WebviewWindowBuilder::from_config(app, &config).and_then(|b| b.build()) {
+        Ok(w) => drop(w.set_focus()),
+        Err(e) => eprintln!("open window: {e}"),
     }
 }
 

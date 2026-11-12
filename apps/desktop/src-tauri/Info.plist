@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- puppet-mkd lives in Contents/MacOS, so macOS gives it this bundle's Info.plist: without this
+	     key it gets its own Dock icon once it posts input. The UI switches itself to a regular
+	     app (tao's default policy) and back to accessory when its window closes. -->
+	<key>LSUIElement</key>
+	<true/>
+</dict>
+</plist>
