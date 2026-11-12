@@ -15,10 +15,10 @@ Implements `specs/features/0.architecture.md`. Decisions were settled in a grill
 | Processes | `puppet-mkd` daemon + Tauri UI | Daemon keeps running with the window closed and on the lock screen |
 | Discovery | UDP broadcast beacon (JSON) | Same model as ShareMouse; easy per-interface filtering |
 | Sessions | TCP (Nagle off), length-prefixed JSON; optional network password → PBKDF2 keys + ChaCha20-Poly1305 per frame | Same model as ShareMouse (TCP, encryption off by default); no QUIC/TLS stack needed on a LAN |
-| Input | macOS CGEventTap + CGEventPost; Windows low-level hooks + SendInput (scancodes); Linux evdev/uinput (not yet) | Keys travel as HID usages (`input/keymap.rs`) |
+| Input | macOS CGEventTap + CGEventPost; Windows low-level hooks + SendInput (scancodes); Linux evdev capture (devices grabbed while on a puppet) + uinput keyboard and absolute pointer; X11/XWayland for monitors (RandR), cursor and foreground window | Keys travel as HID usages (`input/keymap.rs`); evdev/uinput sit below X11 and Wayland, so the lock screen works |
 | Settings | TOML per client; the master is authoritative and pushes versioned snapshots | CLAUDE.md: settings must sync across clients |
 | macOS signing | Stable self-signed identity (`make cert`) | TCC keys Accessibility permission on the signing identity, so it survives updates |
-| Packaging | Tauri bundler: `.app`/`.dmg`, NSIS `.exe`, AppImage/`.deb` | Linux builds deferred for now |
+| Packaging | Tauri bundler: `.app`/`.dmg`, NSIS `.exe`, `.deb` | The `.deb` ships a udev rule (`src-tauri/linux/`) giving the logged-in user the input devices; built on the Mac in Docker (`make build-linux`). No AppImage: it cannot install the rule, and its mount path breaks the login item |
 
 ## Layout (Clean Architecture + DDD)
 
@@ -33,7 +33,7 @@ crates/
   infrastructure/  Adapters implementing the ports.
                    persistence/ (TOML), network/ (UDP discovery, interface listing),
                    system/ (login item, lock-screen agent, macOS permissions)
-                   input/{macos,windows,linux}.rs land with the input feature
+                   input/{macos,windows,linux}.rs (capture, injection, monitors)
 apps/
   daemon/          puppet-mkd: composition root for the background service
   desktop/         Tauri app
@@ -86,4 +86,4 @@ All in place: the desktop app starts `puppet-mkd` (`system::start_daemon`), whic
    versioned, master wins ties) to every connected client;
 5. restarts itself when the mode, network settings or its own binary (update) change.
 
-Not yet: Linux input, file/image transfer, keyboard layout sync, a Windows lock-screen service.
+Not yet: Linux touchpad capture and mixed-DPI Wayland layouts, file/image transfer, keyboard layout sync, a Windows lock-screen service.

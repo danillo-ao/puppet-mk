@@ -1,0 +1,6 @@
+# Puppet MK reads keyboards and mice (evdev) and creates virtual ones (uinput) for whoever is
+# logged in at the seat, so it works under X11, Wayland and on the lock screen. Before
+# 73-seat-late.rules, which applies the uaccess tag.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", TAG+="uaccess"

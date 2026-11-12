@@ -45,6 +45,15 @@
         "installerIcon": "icons/icon.ico",
         "installerHooks": "./windows/installer-hooks.nsh"
       }
+    },
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/lib/udev/rules.d/60-puppet-mk.rules": "linux/60-puppet-mk.rules",
+          "/usr/lib/modules-load.d/puppet-mk.conf": "linux/modules-load.conf"
+        },
+        "postInstallScript": "linux/postinst.sh"
+      }
     }
   },
   "mainBinaryName": "puppet-mk",

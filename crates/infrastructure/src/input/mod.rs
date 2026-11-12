@@ -28,7 +28,6 @@ use puppet_domain::{ClientId, Display, DisplayId, Rect};
 
 /// Builds the ids the way the layout keys them: client id + OS monitor name, `#n` for
 /// identical names (same scheme as before the native listing, so saved layouts still match).
-#[cfg_attr(target_os = "linux", allow(dead_code))]
 fn named(client: &ClientId, monitors: Vec<(String, Rect, f64)>) -> Vec<Display> {
     let mut seen: Vec<String> = Vec::new();
     monitors

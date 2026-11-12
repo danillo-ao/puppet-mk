@@ -30,6 +30,9 @@ auto-launch = "0.6"
 core-foundation = "0.10"
 # CGEventTap / CGEventPost (scroll events need the highsierra API).
 core-graphics = { version = "0.25", features = ["highsierra"] }
+# Linux input: evdev capture, uinput injection; X11/XWayland for monitors and the cursor.
+evdev = "0.13"
+x11rb = { version = "0.13", features = ["randr", "xfixes"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
