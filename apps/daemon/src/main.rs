@@ -23,7 +23,7 @@ use puppet_application::{
     ports::{Discovery, Heard, SettingsRepository, Signal},
 };
 use puppet_domain::{ClientId, Mode, Peer, ServiceState, Settings, SharedSettings, client::accepts_command_from};
-use puppet_infrastructure::{input, network::UdpDiscovery, persistence::TomlSettingsRepository, system::service};
+use puppet_infrastructure::{input, network::UdpDiscovery, persistence::TomlSettingsRepository, system::{self, service}};
 
 const POLL: Duration = Duration::from_secs(2);
 
@@ -60,6 +60,10 @@ fn main() -> ExitCode {
 }
 
 fn run() -> AppResult<()> {
+    // Windows: the elevated copy takes over, so admin windows do not hide input (spec 11).
+    if system::relaunch_elevated() {
+        return Ok(());
+    }
     input::prepare();
     let repo = TomlSettingsRepository::at_default_location()?;
     let settings = repo.load()?;

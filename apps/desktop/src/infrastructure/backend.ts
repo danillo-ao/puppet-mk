@@ -47,6 +47,8 @@ export const backend = {
   setLaunchAtLogin: (on: boolean) => invoke<SystemStatus>("set_launch_at_login", { on }),
   // macOS: waits for the administrator password dialog.
   setRunOnLockScreen: (on: boolean) => invoke<SystemStatus>("set_run_on_lock_screen", { on }),
+  // Windows: waits for the UAC prompt.
+  setElevated: (on: boolean) => invoke<SystemStatus>("set_elevated", { on }),
   requestPermission: (kind: PermissionKind) => invoke<SystemStatus>("request_permission", { kind }),
   getServiceState: () => invoke<ServiceState>("get_service_state"),
   // Starts a stopped service; a running one restarts itself within ~2 s.

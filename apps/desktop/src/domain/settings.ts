@@ -111,6 +111,8 @@ export interface SystemStatus {
   launch_at_login: boolean;
   /** on/off: an agent to install (macOS). always: nothing to do (Linux). unsupported: Windows for now. */
   lock_screen: "on" | "off" | "always" | "unsupported";
+  /** Windows only (null elsewhere): the service runs with administrator rights (spec 11). */
+  elevated: boolean | null;
   /** macOS only. */
   permissions: { kind: PermissionKind; granted: boolean }[];
 }

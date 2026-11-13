@@ -184,6 +184,11 @@
       "always": "Always on: the service keeps running while the screen is locked.",
       "unsupported": "Not available on this system yet."
     },
+    "elevated": "Work with administrator windows",
+    "elevatedHint": {
+      "on": "The service runs with administrator rights, so the mouse and keyboard keep working while an administrator window (such as PowerShell as administrator) is focused. Asks for administrator approval to change.",
+      "off": "Windows hides the mouse and keyboard from Puppet MK while an administrator window (such as PowerShell as administrator) is focused, which blocks switching screens. Turn on to run the service with administrator rights. Asks for administrator approval."
+    },
     "permissions": "macOS permissions",
     "permission": {
       "accessibility": "Accessibility",

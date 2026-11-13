@@ -213,6 +213,16 @@ async fn set_run_on_lock_screen(on: bool) -> CmdResult<SystemStatus> {
     .await
 }
 
+/// Windows: blocks on the UAC prompt, so it runs off the main thread.
+#[tauri::command]
+async fn set_elevated(on: bool) -> CmdResult<SystemStatus> {
+    blocking(move || {
+        system::set_elevated(on).map_err(|e| e.to_string())?;
+        Ok(system::status())
+    })
+    .await
+}
+
 #[tauri::command]
 fn request_permission(kind: PermissionKind) -> CmdResult<SystemStatus> {
     system::request_permission(kind).map_err(|e| e.to_string())?;
@@ -279,6 +289,7 @@ pub fn run() {
             get_system_status,
             set_launch_at_login,
             set_run_on_lock_screen,
+            set_elevated,
             request_permission,
             get_service_state,
             restart_service,

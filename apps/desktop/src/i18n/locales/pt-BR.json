@@ -184,6 +184,11 @@
       "always": "Sempre ativo: o serviço continua rodando com a tela bloqueada.",
       "unsupported": "Ainda não disponível neste sistema."
     },
+    "elevated": "Funcionar com janelas de administrador",
+    "elevatedHint": {
+      "on": "O serviço roda com direitos de administrador, então o mouse e o teclado continuam funcionando com uma janela de administrador (como o PowerShell como administrador) em foco. Pede aprovação de administrador para mudar.",
+      "off": "O Windows esconde o mouse e o teclado do Puppet MK enquanto uma janela de administrador (como o PowerShell como administrador) está em foco, o que bloqueia a troca de telas. Ative para rodar o serviço com direitos de administrador. Pede aprovação de administrador."
+    },
     "permissions": "Permissões do macOS",
     "permission": {
       "accessibility": "Acessibilidade",

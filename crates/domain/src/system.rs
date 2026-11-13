@@ -8,6 +8,9 @@ pub struct SystemStatus {
     /// The service (puppet-mkd) is registered to start when the user logs in.
     pub launch_at_login: bool,
     pub lock_screen: LockScreen,
+    /// Windows only (None elsewhere): puppet-mkd runs with administrator rights, so focused
+    /// administrator windows no longer hide input from it (spec 11).
+    pub elevated: Option<bool>,
     /// macOS only; empty elsewhere.
     pub permissions: Vec<Permission>,
 }

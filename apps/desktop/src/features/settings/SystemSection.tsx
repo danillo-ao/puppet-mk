@@ -9,8 +9,8 @@ import { backend } from "@/infrastructure/backend";
 import { cn } from "@/lib/utils";
 
 /**
- * Spec 5: start with the OS, keep working on the lock screen, and (macOS) the privacy
- * permissions. All read from the OS, so it re-reads when the window regains focus: the user
+ * Spec 5: start with the OS, keep working on the lock screen, (Windows) run elevated so
+ * administrator windows keep working (spec 11), and (macOS) the privacy permissions. All read from the OS, so it re-reads when the window regains focus: the user
  * flips permissions in System Settings and comes back.
  */
 export function SystemSection({ os }: { os: Os }) {
@@ -62,6 +62,22 @@ export function SystemSection({ os }: { os: Os }) {
             />
           )}
         </SettingRow>
+        {status?.elevated != null && (
+          <SettingRow
+            htmlFor="sys-elevated"
+            label={t("general.elevated")}
+            hint={t(status.elevated ? "general.elevatedHint.on" : "general.elevatedHint.off")}
+          >
+            <input
+              id="sys-elevated"
+              type="checkbox"
+              role="switch"
+              checked={status.elevated}
+              onChange={(e) => run(backend.setElevated(e.target.checked))}
+              className={checkbox}
+            />
+          </SettingRow>
+        )}
         </Panel>
       </fieldset>
 

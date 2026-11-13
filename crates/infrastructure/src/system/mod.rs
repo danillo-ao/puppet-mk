@@ -1,8 +1,10 @@
 //! OS integrations behind the settings page (spec 5): start puppet-mkd at login, keep it on
-//! the lock screen, and the macOS privacy permissions.
+//! the lock screen, the macOS privacy permissions and Windows elevation (spec 11).
 
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(windows)]
+mod windows;
 pub mod locale;
 pub mod service;
 
@@ -53,6 +55,10 @@ pub fn status() -> SystemStatus {
         // No daemon next to the app (a bare `cargo run`) reads as "not registered".
         launch_at_login: login_item().and_then(|l| l.is_enabled().map_err(err)).unwrap_or(false),
         lock_screen: lock_screen(),
+        #[cfg(windows)]
+        elevated: Some(windows::task_installed()),
+        #[cfg(not(windows))]
+        elevated: None,
         #[cfg(target_os = "macos")]
         permissions: macos::permissions(),
         #[cfg(not(target_os = "macos"))]
@@ -104,6 +110,30 @@ pub fn set_run_on_lock_screen(on: bool) -> AppResult<()> {
         LockScreen::Always => Ok(()),
         _ => Err(err(format!("running on the lock screen is not available on this OS yet (asked: {on})"))),
     }
+}
+
+/// Windows: register (one UAC prompt) or remove the elevated task, then restart puppet-mkd
+/// so it runs with the new rights.
+pub fn set_elevated(on: bool) -> AppResult<()> {
+    #[cfg(windows)]
+    {
+        windows::set_task(on, &daemon_path()?)?;
+        // A restart keeps its current rights (the child inherits them): stop, start anew. The
+        // new copy waits for the old one's port (see puppet-mkd `bind`).
+        let _ = service::request_stop();
+        start_daemon()
+    }
+    #[cfg(not(windows))]
+    Err(err(format!("elevation is a Windows option (asked: {on})")))
+}
+
+/// puppet-mkd side, first thing: hand this start to the elevated task when it is installed.
+/// Whether it did (this copy then exits).
+pub fn relaunch_elevated() -> bool {
+    #[cfg(windows)]
+    return !std::env::args().any(|a| a == windows::ELEVATED_ARG) && windows::run_task();
+    #[cfg(not(windows))]
+    false
 }
 
 /// Shows the macOS prompt and, if still not granted, opens System Settings at that list.

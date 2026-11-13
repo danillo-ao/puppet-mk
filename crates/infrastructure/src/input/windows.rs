@@ -301,9 +301,12 @@ pub fn foreground() -> Foreground {
             return Foreground::default();
         }
         let m = mi.rcMonitor;
+        let maximized = IsZoomed(w) != 0;
         Foreground {
-            full_screen: r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom,
-            maximized: IsZoomed(w) != 0,
+            // A maximized window's rect overhangs the monitor by its invisible resize border,
+            // so it "covered" the screen and blocked switching as full screen (spec 11).
+            full_screen: !maximized && r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom,
+            maximized,
         }
     }
 }
