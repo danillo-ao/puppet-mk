@@ -64,6 +64,7 @@
       "lead": "Como o Puppet MK se comporta nesta máquina.",
       "mode": "Modo",
       "modeHint": "O mestre é onde o teclado e o mouse estão conectados. Só um mestre por rede; você pode mudar isso a qualquer momento.",
+      "masterElsewhere": "{{name}} é o mestre nesta rede.",
       "language": "Idioma",
       "languageHint": "O idioma desta janela e do menu da bandeja, só nesta máquina.",
       "languageSystem": "Igual ao do sistema"

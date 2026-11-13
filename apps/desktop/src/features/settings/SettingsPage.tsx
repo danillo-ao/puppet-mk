@@ -37,7 +37,7 @@ export function SettingsPage({ settings, onModeChange, onSettingsChange }: Secti
           hint={t("pages.settings.modeHint")}
           extra={
             masterTaken && (
-              <p className="mt-1 text-sm font-semibold text-warn">{t("init.status.taken", { name: master.name })}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t("pages.settings.masterElsewhere", { name: master.name })}</p>
             )
           }
         >

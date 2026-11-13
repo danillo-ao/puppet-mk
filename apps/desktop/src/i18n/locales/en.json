@@ -64,6 +64,7 @@
       "lead": "How Puppet MK behaves on this machine.",
       "mode": "Mode",
       "modeHint": "The master has the keyboard and mouse plugged in. Only one master per network; you can change this any time.",
+      "masterElsewhere": "{{name}} is the master on this network.",
       "language": "Language",
       "languageHint": "The language of this window and the tray menu, on this machine only.",
       "languageSystem": "Same as the system"
