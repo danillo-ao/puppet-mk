@@ -1,5 +1,4 @@
 .claude/
-specs/
 .impeccable
 
 # Rust workspace build output
