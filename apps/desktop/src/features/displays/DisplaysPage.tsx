@@ -6,7 +6,7 @@ import type { SectionProps } from "@/app/App";
 import { EmptyState, Page, Panel } from "@/components/layout/PageHeader";
 import { SettingRow, checkbox, field, select } from "@/components/layout/SettingRow";
 import { Button } from "@/components/ui/button";
-import type { Display, DisplaySettings, Settings } from "@/domain/settings";
+import type { Display, DisplaySettings, Rect, Settings, Zone, ZoneKind } from "@/domain/settings";
 import { backend } from "@/infrastructure/backend";
 import { cn } from "@/lib/utils";
 
@@ -93,7 +93,7 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
               localClient={settings.client.id}
               owner={owner}
               disabled={pending}
-              onMove={(id, x, y) => run(backend.moveDisplay(id, x, y))}
+              onMove={(id, x, y, reach) => run(backend.moveDisplay(id, x, y, reach))}
               onToggle={master ? (d) => run(backend.setDisplayEnabled(d.id, !d.enabled)) : undefined}
             />
           </div>
@@ -119,6 +119,15 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
         </Panel>
       </fieldset>
 
+      {master && displays.length > 0 && (
+        <Zones
+          displays={displays}
+          owner={owner}
+          disabled={pending}
+          onChange={(id, zones) => run(backend.setDisplayZones(id, zones))}
+        />
+      )}
+
       {master && <Profiles settings={settings} owner={owner} disabled={pending} run={run} />}
     </Page>
   );
@@ -128,6 +137,8 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
 type Fit = { k: number; ox: number; oy: number };
 const CANVAS_H = 300;
 const PAD = 24;
+/** Screen px within which a dragged display snaps to its neighbours (spec 13). */
+const SNAP_PX = 12;
 
 function fitFor(displays: Display[], width: number): Fit {
   const xs = displays.flatMap((d) => [d.bounds.x, d.bounds.x + d.bounds.w]);
@@ -150,7 +161,7 @@ function Arrangement({
   localClient: string;
   owner: (d: Display) => string;
   disabled: boolean;
-  onMove: (id: string, x: number, y: number) => Promise<unknown>;
+  onMove: (id: string, x: number, y: number, reach: number) => Promise<unknown>;
   /** Master: turns a puppet's screen on/off from the screen itself. */
   onToggle?: (d: Display) => void;
 }) {
@@ -165,14 +176,35 @@ function Arrangement({
     return () => ro.disconnect();
   }, []);
 
-  // Pointer drag: where it started, and the preview position in logical px.
-  const drag = useRef<{ id: string; px: number; py: number; x: number; y: number; fit: Fit } | null>(null);
+  // Pointer drag: where it started, where the pointer has it (`raw`) and the next position
+  // to ask the backend to snap. The preview shows the snapped place, so the magnet is felt
+  // while dragging and pulling further breaks free.
+  type Drag = { id: string; px: number; py: number; x: number; y: number; fit: Fit; raw?: Point; ask?: Point; busy?: boolean };
+  const drag = useRef<Drag | null>(null);
   const [preview, setPreview] = useState<{ id: string; x: number; y: number } | null>(null);
   const live = fitFor(displays, width || 1);
   const fit = drag.current?.fit ?? live;
 
-  const commit = (id: string, x: number, y: number) => onMove(id, Math.round(x), Math.round(y)).finally(() => setPreview(null));
+  const commit = (id: string, x: number, y: number, reach: number) =>
+    onMove(id, Math.round(x), Math.round(y), reach).finally(() => setPreview(null));
 
+  // One snap request in flight; the latest position waits for it.
+  const snap = (g: Drag) => {
+    const want = g.ask;
+    if (g.busy || !want) return;
+    g.ask = undefined;
+    g.busy = true;
+    backend
+      .snapDisplay(g.id, want.x, want.y, SNAP_PX / g.fit.k)
+      .then(
+        (r) => drag.current === g && setPreview({ id: g.id, x: r.x, y: r.y }),
+        () => drag.current === g && setPreview({ id: g.id, ...want }),
+      )
+      .finally(() => {
+        g.busy = false;
+        snap(g);
+      });
+  };
   const down = (e: PointerEvent, d: Display) => {
     if (disabled || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -181,24 +213,27 @@ function Arrangement({
   const move = (e: PointerEvent) => {
     const g = drag.current;
     if (!g) return;
-    setPreview({ id: g.id, x: g.x + (e.clientX - g.px) / g.fit.k, y: g.y + (e.clientY - g.py) / g.fit.k });
+    g.raw = g.ask = { x: g.x + (e.clientX - g.px) / g.fit.k, y: g.y + (e.clientY - g.py) / g.fit.k };
+    // Follow the pointer until the first snap answer is back.
+    setPreview((p) => (p?.id === g.id ? p : { id: g.id, ...g.raw! }));
+    snap(g);
   };
   const up = () => {
     const g = drag.current;
     drag.current = null;
     if (!g) return;
-    if (preview && preview.id === g.id && Math.hypot(preview.x - g.x, preview.y - g.y) * g.fit.k > 2) {
-      commit(g.id, preview.x, preview.y);
+    if (g.raw && Math.hypot(g.raw.x - g.x, g.raw.y - g.y) * g.fit.k > 2) {
+      commit(g.id, g.raw.x, g.raw.y, SNAP_PX / g.fit.k);
     } else setPreview(null);
   };
-  // Keyboard: arrows nudge 20 px (100 with Shift); the backend snaps, so a move into a
-  // neighbour is refused by staying put.
+  // Keyboard: arrows nudge 20 px (100 with Shift), free of the magnet; a move into a
+  // neighbour is pushed back flush against it.
   const key = (e: KeyboardEvent, d: Display) => {
     const step = e.shiftKey ? 100 : 20;
     const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (!delta || disabled) return;
     e.preventDefault();
-    commit(d.id, d.bounds.x + delta[0], d.bounds.y + delta[1]);
+    commit(d.id, d.bounds.x + delta[0], d.bounds.y + delta[1], 0);
   };
 
   return (
@@ -251,6 +286,7 @@ function Arrangement({
                     "border-dashed bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_srgb,var(--border)_70%,transparent)_6px_7px)] text-muted-foreground opacity-60 shadow-none",
                 )}
               >
+                <ZoneMarks zones={d.zones} />
                 {/* Menu-bar strip: role colour on this machine's screens. */}
                 <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1.5", local ? "bg-role/70" : "bg-input/70")} />
                 {!d.enabled && (
@@ -277,6 +313,251 @@ function Arrangement({
             </div>
           );
         })}
+    </div>
+  );
+}
+
+type Point = { x: number; y: number };
+const kinds: ZoneKind[] = ["dead", "block-in", "block-out"];
+const kindStyle: Record<ZoneKind, string> = {
+  // Pattern as well as colour: hatched wall, dashed way in, dotted way out.
+  dead: "border-destructive bg-destructive/20 bg-[repeating-linear-gradient(135deg,transparent_0_5px,color-mix(in_srgb,var(--destructive)_40%,transparent)_5px_7px)]",
+  "block-in": "border-dashed border-warn bg-warn/20",
+  "block-out": "border-dotted border-puppet bg-puppet/20",
+};
+const pct = (v: number) => `${v * 100}%`;
+const place = (r: Rect) => ({ left: pct(r.x), top: pct(r.y), width: pct(r.w), height: pct(r.h) });
+
+/** A display's zones, drawn inside its box on the arrangement. */
+function ZoneMarks({ zones }: { zones: Zone[] }) {
+  return zones.map((z, i) => (
+    <span key={i} aria-hidden className={cn("pointer-events-none absolute border", kindStyle[z.kind])} style={place(z.rect)} />
+  ));
+}
+
+/** Fractions of the display: a side closer than this to a border sticks to it, so a zone
+ * meant for an edge really reaches it. */
+const STICK = 0.03;
+/** Smallest zone side, as a fraction. */
+const MIN_SIDE = 0.02;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const stick = (v: number) => (v < STICK ? 0 : v > 1 - STICK ? 1 : v);
+const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** Spec 13, master only: pick a screen and draw its zones. */
+function Zones({
+  displays,
+  owner,
+  disabled,
+  onChange,
+}: {
+  displays: Display[];
+  owner: (d: Display) => string;
+  disabled: boolean;
+  onChange: (id: string, zones: Zone[]) => Promise<unknown>;
+}) {
+  const { t } = useTranslation();
+  const [id, setId] = useState(displays[0].id);
+  const display = displays.find((d) => d.id === id) ?? displays[0];
+  return (
+    <Panel
+      title={t("displays.zones")}
+      hint={t("displays.zonesHint")}
+      action={
+        <select
+          aria-label={t("displays.zoneScreen")}
+          value={display.id}
+          onChange={(e) => setId(e.target.value)}
+          className={`${select} h-7 w-56 text-[13px]`}
+        >
+          {displays.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name} · {owner(d)}
+            </option>
+          ))}
+        </select>
+      }
+    >
+      <ZoneEditor key={display.id} display={display} disabled={disabled} onChange={(zones) => onChange(display.id, zones)} />
+    </Panel>
+  );
+}
+
+function ZoneEditor({
+  display,
+  disabled,
+  onChange,
+}: {
+  display: Display;
+  disabled: boolean;
+  onChange: (zones: Zone[]) => Promise<unknown>;
+}) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
+  const [zones, setZones] = useState(display.zones);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [kind, setKind] = useState<ZoneKind>("dead");
+  // `anchor` set: drawing or resizing from that fixed corner; else moving from `from`.
+  const op = useRef<{ i: number; isNew: boolean; anchor?: Point; from?: Point; start?: Rect; moved?: boolean } | null>(null);
+  useEffect(() => {
+    if (!op.current) setZones(display.zones);
+  }, [display.zones]);
+
+  const save = (next: Zone[]) => {
+    setZones(next);
+    onChange(next).catch(() => setZones(display.zones));
+  };
+  const remove = (i: number) => {
+    setSelected(null);
+    save(zones.filter((_, j) => j !== i));
+  };
+  const pick = (k: ZoneKind) => {
+    setKind(k);
+    if (selected !== null && zones[selected] && zones[selected].kind !== k) {
+      save(zones.map((z, j) => (j === selected ? { ...z, kind: k } : z)));
+    }
+  };
+
+  const at = (e: PointerEvent): Point => {
+    const r = ref.current!.getBoundingClientRect();
+    return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1) };
+  };
+  const begin = (e: PointerEvent, i: number, anchor?: Point) => {
+    if (disabled || e.button !== 0) return;
+    e.stopPropagation();
+    ref.current!.setPointerCapture(e.pointerId);
+    const isNew = i === zones.length;
+    op.current = isNew
+      ? { i, isNew, anchor: at(e) }
+      : { i, isNew, anchor, from: at(e), start: zones[i].rect };
+    setSelected(isNew ? null : i);
+  };
+  const move = (e: PointerEvent) => {
+    const o = op.current;
+    if (!o) return;
+    const p = at(e);
+    let rect: Rect;
+    if (o.anchor) {
+      const q = { x: stick(p.x), y: stick(p.y) };
+      rect = { x: Math.min(o.anchor.x, q.x), y: Math.min(o.anchor.y, q.y), w: Math.abs(q.x - o.anchor.x), h: Math.abs(q.y - o.anchor.y) };
+    } else {
+      const s = o.start!;
+      const x = clamp(s.x + p.x - o.from!.x, 0, 1 - s.w);
+      const y = clamp(s.y + p.y - o.from!.y, 0, 1 - s.h);
+      rect = { ...s, x: x < STICK ? 0 : x + s.w > 1 - STICK ? 1 - s.w : x, y: y < STICK ? 0 : y + s.h > 1 - STICK ? 1 - s.h : y };
+    }
+    rect = { x: r4(rect.x), y: r4(rect.y), w: r4(rect.w), h: r4(rect.h) };
+    // Never onto another zone, and an existing one never shrinks to nothing.
+    if (zones.some((z, j) => j !== o.i && overlaps(z.rect, rect))) return;
+    if (!o.isNew && (rect.w < MIN_SIDE || rect.h < MIN_SIDE)) return;
+    o.moved = true;
+    const next = [...zones];
+    next[o.i] = { kind: zones[o.i]?.kind ?? kind, rect };
+    setZones(next);
+  };
+  const end = () => {
+    const o = op.current;
+    op.current = null;
+    if (!o?.moved) return;
+    const z = zones[o.i];
+    if (o.isNew && (!z || z.rect.w < MIN_SIDE || z.rect.h < MIN_SIDE)) {
+      setZones(zones.slice(0, o.i));
+      return;
+    }
+    setSelected(o.i);
+    save(zones);
+  };
+
+  const { w, h } = display.bounds;
+  return (
+    <div className="grid gap-3 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label={t("displays.zoneKind")} className="flex rounded-lg border bg-muted/40 p-0.5">
+          {kinds.map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={kind === k}
+              disabled={disabled}
+              onClick={() => pick(k)}
+              className={cn(
+                "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-role/30",
+                kind === k ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <span aria-hidden className={cn("size-2.5 rounded-sm border", kindStyle[k])} />
+              {t(`displays.zoneKinds.${k}`)}
+            </button>
+          ))}
+        </div>
+        <span className="min-w-0 flex-1 text-xs text-muted-foreground">{t(`displays.zoneKinds.${kind}Hint`)}</span>
+        {selected !== null && zones[selected] && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="hover:bg-destructive/10 hover:text-destructive"
+            disabled={disabled}
+            onClick={() => remove(selected)}
+          >
+            <Trash2 />
+            {t("displays.deleteZone")}
+          </Button>
+        )}
+      </div>
+      <div
+        ref={ref}
+        role="group"
+        aria-label={t("displays.zoneCanvas", { name: display.name })}
+        onPointerDown={(e) => begin(e, zones.length)}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onKeyDown={(e) => e.key === "Escape" && setSelected(null)}
+        className="relative mx-auto max-w-full cursor-crosshair touch-none overflow-hidden rounded-md border-2 border-input bg-muted/40 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[14px_14px] select-none"
+        style={{ aspectRatio: `${w} / ${h}`, width: `min(100%, ${(260 * w) / h}px)` }}
+      >
+        {zones.map((z, i) => (
+          <button
+            key={i}
+            type="button"
+            aria-pressed={selected === i}
+            aria-label={t("displays.zoneLabel", { kind: t(`displays.zoneKinds.${z.kind}`), n: i + 1 })}
+            onPointerDown={(e) => begin(e, i)}
+            onFocus={() => setSelected(i)}
+            onKeyDown={(e) => {
+              if (e.key === "Delete" || e.key === "Backspace") {
+                e.preventDefault();
+                remove(i);
+              }
+            }}
+            className={cn(
+              "absolute cursor-move border-2 outline-none focus-visible:ring-3 focus-visible:ring-role/30",
+              kindStyle[z.kind],
+              selected === i && "z-10 ring-2 ring-role/50",
+            )}
+            style={place(z.rect)}
+          >
+            {selected === i &&
+              [0, 1].flatMap((cx) =>
+                [0, 1].map((cy) => (
+                  <span
+                    key={`${cx}${cy}`}
+                    aria-hidden
+                    // The opposite corner stays put while this one is dragged.
+                    onPointerDown={(e) => begin(e, i, { x: cx ? z.rect.x : z.rect.x + z.rect.w, y: cy ? z.rect.y : z.rect.y + z.rect.h })}
+                    className={cn(
+                      "absolute size-3 -translate-1/2 rounded-full border-2 border-role bg-background",
+                      cx === cy ? "cursor-nwse-resize" : "cursor-nesw-resize",
+                    )}
+                    style={{ left: pct(cx), top: pct(cy) }}
+                  />
+                )),
+              )}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

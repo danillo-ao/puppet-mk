@@ -146,7 +146,7 @@
     "linux": "Linux"
   },
   "displays": {
-    "arrangeHint": "Arraste uma tela para onde ela fica na sua mesa; ela se encaixa na borda mais próxima. As setas movem a tela em foco.",
+    "arrangeHint": "Arraste uma tela para onde ela fica na sua mesa; perto de outra tela ela encaixa rente e se alinha, puxada mais longe fica onde você soltar. As setas movem a tela em foco.",
     "activeProfile": "Editando o perfil “{{name}}”. As mudanças são salvas nele.",
     "reading": "Lendo as telas…",
     "canvas": "Disposição das telas",
@@ -169,10 +169,25 @@
     "profileName": "Nome do perfil",
     "saveProfile": "Salvar disposição atual",
     "overwrite": "Substituir perfil",
-    "arrangeHintMaster": "Arraste uma tela para onde ela fica na sua mesa; ela se encaixa na borda mais próxima. Use a chave de uma tela de fantoche para o cursor pulá-la.",
+    "arrangeHintMaster": "Arraste uma tela para onde ela fica na sua mesa; perto de outra tela ela encaixa rente e se alinha, puxada mais longe fica onde você soltar. Use a chave de uma tela puppet para o cursor pulá-la.",
     "noProfile": "Nenhum perfil",
     "ignoredTag": "Ignorada",
-    "use": "Usar {{name}} ({{owner}})"
+    "use": "Usar {{name}} ({{owner}})",
+    "zones": "Zonas",
+    "zonesHint": "Desenhe retângulos em uma tela para controlar o cursor ali. Arraste num espaço vazio para criar, arraste a zona para movê-la, arraste os cantos para redimensionar e aperte Delete para remover a selecionada. Zonas não podem se sobrepor.",
+    "zoneScreen": "Tela para editar",
+    "zoneKind": "Tipo de zona",
+    "zoneCanvas": "Zonas em {{name}}",
+    "zoneLabel": "Zona {{kind}} {{n}}. Delete a remove.",
+    "deleteZone": "Excluir zona",
+    "zoneKinds": {
+      "dead": "Morta",
+      "deadHint": "O cursor não pode entrar nela.",
+      "block-in": "Bloquear entrada",
+      "block-inHint": "O cursor não pode chegar a esta tela por ela.",
+      "block-out": "Bloquear saída",
+      "block-outHint": "O cursor não pode sair desta tela por ela."
+    }
   },
   "general": {
     "startup": "Inicialização",

@@ -146,7 +146,7 @@
     "linux": "Linux"
   },
   "displays": {
-    "arrangeHint": "Drag a screen to where it sits on your desk; it snaps to the nearest edge. Arrow keys nudge the focused screen.",
+    "arrangeHint": "Drag a screen to where it sits on your desk; near another screen it snaps flush and lines up, pulled further it stays where you drop it. Arrow keys nudge the focused screen.",
     "activeProfile": "Editing profile “{{name}}”. Changes are saved into it.",
     "reading": "Reading screens…",
     "canvas": "Screen arrangement",
@@ -169,10 +169,25 @@
     "profileName": "Profile name",
     "saveProfile": "Save current layout",
     "overwrite": "Replace profile",
-    "arrangeHintMaster": "Drag a screen to where it sits on your desk; it snaps to the nearest edge. Use a puppet screen's switch to make the cursor skip it.",
+    "arrangeHintMaster": "Drag a screen to where it sits on your desk; near another screen it snaps flush and lines up, pulled further it stays where you drop it. Use a puppet screen's switch to make the cursor skip it.",
     "noProfile": "No profile",
     "ignoredTag": "Ignored",
-    "use": "Use {{name}} ({{owner}})"
+    "use": "Use {{name}} ({{owner}})",
+    "zones": "Zones",
+    "zonesHint": "Draw rectangles on a screen to control the cursor there. Drag on empty space to add one, drag it to move it, drag its corners to resize it, and press Delete to remove the selected one. Zones can't overlap.",
+    "zoneScreen": "Screen to edit",
+    "zoneKind": "Zone type",
+    "zoneCanvas": "Zones on {{name}}",
+    "zoneLabel": "{{kind}} zone {{n}}. Delete removes it.",
+    "deleteZone": "Delete zone",
+    "zoneKinds": {
+      "dead": "Dead",
+      "deadHint": "The cursor can't go into it.",
+      "block-in": "Block in",
+      "block-inHint": "The cursor can't arrive on this screen through it.",
+      "block-out": "Block out",
+      "block-outHint": "The cursor can't leave this screen through it."
+    }
   },
   "general": {
     "startup": "Startup",

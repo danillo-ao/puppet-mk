@@ -4,7 +4,8 @@
 //!
 //! - `capture(on_event)`: blocks this thread, hands every physical event to `on_event`;
 //!   `true` swallows it.
-//! - `grab()` / `release(at)`: hide and freeze the cursor / show it at `at`.
+//! - `grab()` / `release(at)`: hide and freeze the cursor / show it at `at`; `warp(at)`
+//!   moves the visible cursor.
 //! - `caps_lock()` / `set_caps_lock(on)`, `foreground()`, `displays(client)`.
 //! - `Injector`: replays a puppet's events.
 
@@ -36,7 +37,7 @@ fn named(client: &ClientId, monitors: Vec<(String, Rect, f64)>) -> Vec<Display> 
             let n = seen.iter().filter(|s| **s == name).count();
             seen.push(name.clone());
             let id = if n == 0 { format!("{client}/{name}") } else { format!("{client}/{name}#{n}") };
-            Display { id: DisplayId(id), client: client.clone(), name, bounds, scale, enabled: true }
+            Display { id: DisplayId(id), client: client.clone(), name, bounds, scale, enabled: true, zones: vec![] }
         })
         .collect()
 }

@@ -241,9 +241,14 @@ pub fn release(at: Point) {
     for (_, d) in OPEN.lock().unwrap().iter_mut() {
         let _ = d.ungrab();
     }
+    warp(at);
+    cursor(true);
+}
+
+/// Move the visible cursor.
+pub fn warp(at: Point) {
     *POS.lock().unwrap() = at;
     place(at);
-    cursor(true);
 }
 
 static CURSOR: Mutex<Option<(RustConnection, Window)>> = Mutex::new(None);

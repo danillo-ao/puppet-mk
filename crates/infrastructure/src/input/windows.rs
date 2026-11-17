@@ -209,12 +209,17 @@ pub fn grab() {
 }
 
 pub fn release(at: Point) {
+    warp(at);
+    GRABBED.store(false, SeqCst);
+    let _ = CURSOR.send(false);
+}
+
+/// Move the visible cursor.
+pub fn warp(at: Point) {
     let p = to_physical(at);
     // SAFETY: plain call.
     unsafe { SetCursorPos(p.x, p.y) };
     set_last(p);
-    GRABBED.store(false, SeqCst);
-    let _ = CURSOR.send(false);
 }
 
 /// Hides (`true`) or restores the cursors on one thread, in the order asked. grab/release run

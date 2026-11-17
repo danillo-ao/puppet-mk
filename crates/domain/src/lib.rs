@@ -8,7 +8,7 @@ pub mod settings;
 pub mod system;
 
 pub use client::{Client, ClientId, Mode, Os};
-pub use display::{Display, DisplayId, DisplaySettings, Edge, Layout, Point, Profile, Rect, ReturnPoints};
+pub use display::{Display, DisplayId, DisplaySettings, Edge, Layout, Point, Profile, Rect, ReturnPoints, Zone, ZoneKind};
 pub use network::{NetworkInterface, Peer, allowed_interfaces};
 pub use settings::{
     ClientSettings, GeneralSettings, MAX_FILE_TRANSFER_MB, MAX_PANIC_COUNT, MacosSettings, Modifier, ModifierMap,
@@ -34,6 +34,8 @@ pub enum DomainError {
     UnknownDisplay,
     #[error("only puppet displays can be turned off")]
     OwnDisplay,
+    #[error("zones must lie on the display and not overlap")]
+    InvalidZones,
     #[error("a profile needs a name")]
     ProfileName,
     #[error("that profile does not exist")]

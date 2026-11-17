@@ -8,9 +8,11 @@ import type {
   NetworkInterface,
   Peer,
   PermissionKind,
+  Rect,
   ServiceState,
   Settings,
   SystemStatus,
+  Zone,
 } from "@/domain/settings";
 
 // Thin adapter over the Tauri commands in src-tauri/src/lib.rs.
@@ -35,8 +37,11 @@ export const backend = {
   setTrayLanguage: (language: string) => invoke<void>("set_tray_language", { language }),
   // ~2.5 s: reads this machine's monitors, then listens for the others' beacons.
   refreshDisplays: () => invoke<Settings>("refresh_displays"),
-  // The backend snaps the display flush to its nearest neighbour.
-  moveDisplay: (id: string, x: number, y: number) => invoke<Settings>("move_display", { id, x, y }),
+  /** `reach`: snap distance in layout pixels; 0 places it as asked unless it overlaps. */
+  moveDisplay: (id: string, x: number, y: number, reach: number) => invoke<Settings>("move_display", { id, x, y, reach }),
+  /** Where `moveDisplay` would put it, without saving. */
+  snapDisplay: (id: string, x: number, y: number, reach: number) => invoke<Rect>("snap_display", { id, x, y, reach }),
+  setDisplayZones: (id: string, zones: Zone[]) => invoke<Settings>("set_display_zones", { id, zones }),
   setDisplayEnabled: (id: string, enabled: boolean) => invoke<Settings>("set_display_enabled", { id, enabled }),
   setDisplaySettings: (options: DisplaySettings) => invoke<Settings>("set_display_settings", { options }),
   saveProfile: (name: string) => invoke<Settings>("save_profile", { name }),

@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Client, ClientId, DisplayId, DisplaySettings, DomainError, Layout, Mode, Os, Peer, Profile, Rect, Display};
+use crate::{Client, ClientId, DisplayId, DisplaySettings, DomainError, Layout, Mode, Os, Peer, Profile, Rect, Display, Zone};
 
 /// Spec 3: files and images up to 200 MB. Also the default.
 pub const MAX_FILE_TRANSFER_MB: u32 = 200;
@@ -73,11 +73,11 @@ impl Settings {
         self.commit_layout();
     }
 
-    /// Drag-and-drop: both modes may arrange (spec 4). Snaps like ShareMouse; returns the
-    /// place it landed.
-    pub fn move_display(&mut self, id: &DisplayId, x: f64, y: f64) -> Result<Rect, DomainError> {
+    /// Drag-and-drop: both modes may arrange (spec 4). Snaps within `reach` (spec 13, see
+    /// `Layout::snap`); returns the place it landed.
+    pub fn move_display(&mut self, id: &DisplayId, x: f64, y: f64, reach: f64) -> Result<Rect, DomainError> {
         let want = Rect { x, y, ..self.layout.get(id).ok_or(DomainError::UnknownDisplay)?.bounds };
-        let at = self.layout.snap(id, want);
+        let at = self.layout.snap(id, want, reach);
         self.display_mut(id)?.bounds = at;
         self.commit_layout();
         Ok(at)
@@ -93,6 +93,21 @@ impl Settings {
             return Err(DomainError::OwnDisplay);
         }
         d.enabled = enabled;
+        self.commit_layout();
+        Ok(())
+    }
+
+    /// Master only (spec 13): replaces the zones drawn on a display. Each must lie on the
+    /// display and none may overlap.
+    pub fn set_display_zones(&mut self, id: &DisplayId, zones: Vec<Zone>) -> Result<(), DomainError> {
+        self.ensure_master()?;
+        // Slack for the UI's float maths at the display's borders.
+        let on = |r: &Rect| r.w > 0.0 && r.h > 0.0 && r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= 1.0 + 1e-9 && r.y + r.h <= 1.0 + 1e-9;
+        let valid = zones.iter().enumerate().all(|(i, z)| on(&z.rect) && zones[..i].iter().all(|o| !o.rect.overlaps(&z.rect)));
+        if !valid {
+            return Err(DomainError::InvalidZones);
+        }
+        self.display_mut(id)?.zones = zones;
         self.commit_layout();
         Ok(())
     }
@@ -544,6 +559,7 @@ mod tests {
             bounds: Rect { x, y: 0.0, w: 100.0, h: 100.0 },
             scale: 1.0,
             enabled: true,
+            zones: vec![],
         }
     }
 
@@ -584,14 +600,32 @@ mod tests {
     }
 
     #[test]
+    fn zones_lie_on_the_display_without_overlapping() {
+        use crate::ZoneKind::{BlockIn, Dead};
+        let mut s = master_with_puppet();
+        let m1 = DisplayId("m1".into());
+        let z = |kind, x, w| Zone { kind, rect: Rect { x, y: 0.0, w, h: 0.5 } };
+        s.set_display_zones(&m1, vec![z(Dead, 0.0, 0.5), z(BlockIn, 0.5, 0.5)]).unwrap();
+        assert_eq!(s.layout.get(&m1).unwrap().zones.len(), 2);
+        assert_eq!(s.set_display_zones(&m1, vec![z(Dead, 0.0, 0.6), z(BlockIn, 0.5, 0.5)]), Err(DomainError::InvalidZones));
+        assert_eq!(s.set_display_zones(&m1, vec![z(Dead, 0.8, 0.5)]), Err(DomainError::InvalidZones));
+        assert_eq!(s.set_display_zones(&m1, vec![z(Dead, f64::NAN, 0.5)]), Err(DomainError::InvalidZones));
+        // A refresh (new resolution) keeps them.
+        s.sync_displays(vec![Display { bounds: Rect { w: 200.0, ..s.client.displays[0].bounds }, ..display("m1", "m", 0.0) }], &[]);
+        assert_eq!(s.layout.get(&m1).unwrap().zones.len(), 2);
+        s.client.mode = Mode::Puppet;
+        assert_eq!(s.set_display_zones(&m1, vec![]), Err(DomainError::NotMaster));
+    }
+
+    #[test]
     fn profiles_save_toggle_and_follow_edits() {
         let mut s = master_with_puppet();
         let p1 = DisplayId("p1".into());
         assert_eq!(s.save_profile("  "), Err(DomainError::ProfileName));
         s.save_profile("Desk").unwrap();
         s.save_profile("Sofa").unwrap();
-        // Dropped overlapping m1: snaps to its left.
-        assert_eq!(s.move_display(&p1, -150.0, 0.0).unwrap().x, -100.0);
+        // Dropped near m1's left: pulled flush.
+        assert_eq!(s.move_display(&p1, -150.0, 0.0, 60.0).unwrap().x, -100.0);
 
         s.activate_profile("Desk").unwrap();
         assert_eq!(s.layout.get(&p1).unwrap().bounds.x, 100.0);

@@ -28,8 +28,17 @@ impl Rect {
     fn bottom(&self) -> f64 {
         self.y + self.h
     }
-    fn overlaps(&self, o: &Rect) -> bool {
+    pub fn overlaps(&self, o: &Rect) -> bool {
         self.x < o.right() && o.x < self.right() && self.y < o.bottom() && o.y < self.bottom()
+    }
+    pub fn contains(&self, p: Point) -> bool {
+        p.x >= self.x && p.x < self.right() && p.y >= self.y && p.y < self.bottom()
+    }
+    /// Largest of the horizontal and vertical distances between the two (0 when touching).
+    fn gap(&self, o: &Rect) -> f64 {
+        let dx = (o.x - self.right()).max(self.x - o.right()).max(0.0);
+        let dy = (o.y - self.bottom()).max(self.y - o.bottom()).max(0.0);
+        dx.max(dy)
     }
 }
 
@@ -61,6 +70,71 @@ pub struct Display {
     pub scale: f64,
     /// Disabled displays stay in the layout but are skipped when switching (spec 4).
     pub enabled: bool,
+    /// Drawn by the master (spec 13); none overlap.
+    #[serde(default)]
+    pub zones: Vec<Zone>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ZoneKind {
+    /// A wall: the cursor cannot go in.
+    Dead,
+    /// The cursor cannot arrive on this display through it.
+    BlockIn,
+    /// The cursor cannot leave this display through it.
+    BlockOut,
+}
+
+/// A rectangle on a display, in fractions of its size (0..1) so it keeps its place when the
+/// resolution changes.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Zone {
+    pub kind: ZoneKind,
+    pub rect: Rect,
+}
+
+impl Display {
+    fn area(&self, z: &Zone) -> Rect {
+        let b = self.bounds;
+        Rect { x: b.x + z.rect.x * b.w, y: b.y + z.rect.y * b.h, w: z.rect.w * b.w, h: z.rect.h * b.h }
+    }
+
+    /// The kind of zone under `p` (canvas coordinates).
+    pub fn zone_at(&self, p: Point) -> Option<ZoneKind> {
+        self.zones.iter().find(|z| self.area(z).contains(p)).map(|z| z.kind)
+    }
+
+    fn walkable(&self, p: Point) -> bool {
+        self.bounds.contains(p) && self.zone_at(p) != Some(ZoneKind::Dead)
+    }
+
+    /// Where a cursor going from `from` to `to` on this display stops: dead zones are walls it
+    /// slides along. A point already inside one (drawn under the cursor, a return point) goes
+    /// out its nearest side; when no side is free it is left alone so the cursor never traps.
+    pub fn wall(&self, from: Point, to: Point) -> Point {
+        if self.zone_at(to) != Some(ZoneKind::Dead) {
+            return to;
+        }
+        let nearest = |ps: Vec<Point>| ps.into_iter().filter(|p| self.walkable(*p)).min_by(|a, b| d2(*a, to).total_cmp(&d2(*b, to)));
+        nearest(vec![Point { x: from.x, y: to.y }, Point { x: to.x, y: from.y }, from])
+            .or_else(|| {
+                let out = self.zones.iter().map(|z| self.area(z)).filter(|a| a.contains(to)).flat_map(|a| {
+                    [
+                        Point { x: a.x - 1.0, y: to.y },
+                        Point { x: a.right(), y: to.y },
+                        Point { x: to.x, y: a.y - 1.0 },
+                        Point { x: to.x, y: a.bottom() },
+                    ]
+                });
+                nearest(out.collect())
+            })
+            .unwrap_or(to)
+    }
+}
+
+fn d2(a: Point, b: Point) -> f64 {
+    (a.x - b.x).powi(2) + (a.y - b.y).powi(2)
 }
 
 /// Switching options of the Display Manager, as in ShareMouse.
@@ -119,7 +193,7 @@ impl Layout {
                     let mut bounds = Rect { x: r.bounds.x + offset.0, y: r.bounds.y + offset.1, ..r.bounds };
                     // Snap only on a collision: the client's own monitors keep their arrangement.
                     if self.displays.iter().any(|d| d.bounds.overlaps(&bounds)) {
-                        bounds = self.snap(&r.id, bounds);
+                        bounds = self.snap(&r.id, bounds, 0.0);
                     }
                     self.displays.push(Display { client: client.clone(), bounds, enabled: true, ..r.clone() });
                 }
@@ -127,11 +201,25 @@ impl Layout {
         }
     }
 
-    /// Where a display dropped at `want` ends up: flush against the nearest edge of another
-    /// display, overlapping none (ShareMouse `findNearestSnapPosition`). Unchanged when it is
-    /// the only display.
-    pub fn snap(&self, id: &DisplayId, want: Rect) -> Rect {
+    /// Where a display dropped at `want` ends up (spec 13). Within `reach` of a neighbour its
+    /// edges go flush and its sides line up; dropped further away it stays where it was put.
+    /// Dropped onto another display it goes flush against the nearest edge instead
+    /// (ShareMouse `findNearestSnapPosition`).
+    pub fn snap(&self, id: &DisplayId, want: Rect, reach: f64) -> Rect {
         let others: Vec<&Rect> = self.displays.iter().filter(|d| &d.id != id).map(|d| &d.bounds).collect();
+        let free = |c: &Rect| !others.iter().any(|o| c.overlaps(o));
+        let round = |r: Rect| Rect { x: r.x.round(), y: r.y.round(), ..r };
+        if free(&want) {
+            let near: Vec<&&Rect> = others.iter().filter(|o| o.gap(&want) <= reach).collect();
+            let pick = |at: f64, cands: &mut dyn Iterator<Item = f64>| {
+                cands.filter(|c| (c - at).abs() <= reach).min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs())).unwrap_or(at)
+            };
+            let x = pick(want.x, &mut near.iter().flat_map(|o| [o.x - want.w, o.right(), o.x, o.right() - want.w]));
+            let y = pick(want.y, &mut near.iter().flat_map(|o| [o.y - want.h, o.bottom(), o.y, o.bottom() - want.h]));
+            // Both axes, else one, else as dropped: a magnet never pulls into an overlap.
+            let snapped = [Rect { x, y, ..want }, Rect { x, ..want }, Rect { y, ..want }].into_iter().find(|c| free(c));
+            return round(snapped.unwrap_or(want));
+        }
         let clamp = |v: f64, lo: f64, hi: f64| v.max(lo).min(hi);
         others
             .iter()
@@ -141,8 +229,8 @@ impl Layout {
                 let x = clamp(want.x, o.x - want.w + 1.0, o.right() - 1.0);
                 [(o.x - want.w, y), (o.right(), y), (x, o.y - want.h), (x, o.bottom())]
             })
-            .map(|(x, y)| Rect { x: x.round(), y: y.round(), ..want })
-            .filter(|c| !others.iter().any(|o| c.overlaps(o)))
+            .map(|(x, y)| round(Rect { x, y, ..want }))
+            .filter(|c| free(c))
             .min_by(|a, b| dist2(a, &want).total_cmp(&dist2(b, &want)))
             .unwrap_or(want)
     }
@@ -151,7 +239,12 @@ impl Layout {
     /// Coordinates are on the shared canvas, so displays of different resolutions line up
     /// by their logical size (spec 4 quality).
     pub fn cross(&self, from: &DisplayId, edge: Edge, exit: Point, opts: DisplaySettings) -> Option<(&Display, Point)> {
-        let src = self.get(from)?.bounds;
+        let src_display = self.get(from)?;
+        // Spec 13: no way out through a dead or block-out zone, no way in through a dead or block-in one.
+        if matches!(src_display.zone_at(exit), Some(ZoneKind::Dead | ZoneKind::BlockOut)) {
+            return None;
+        }
+        let src = src_display.bounds;
         const EPS: f64 = 1.0;
         let horizontal = matches!(edge, Edge::Left | Edge::Right);
         // Span of `r` along the crossed edge, and the exit coordinate on that axis.
@@ -207,6 +300,9 @@ impl Layout {
             Edge::Bottom => Point { x: at, y: b.y },
             Edge::Top => Point { x: at, y: b.bottom() - 1.0 },
         };
+        if matches!(target.zone_at(entry), Some(ZoneKind::Dead | ZoneKind::BlockIn)) {
+            return None;
+        }
         Some((target, entry))
     }
 
@@ -249,6 +345,7 @@ mod tests {
             bounds: Rect { x, y, w, h },
             scale: 1.0,
             enabled: true,
+            zones: vec![],
         }
     }
     const PLAIN: DisplaySettings = DisplaySettings { wrap_around: false, equalize: false };
@@ -292,10 +389,47 @@ mod tests {
     fn snaps_flush_without_overlap() {
         let layout = Layout { displays: vec![disp("a", "a", 0.0, 0.0, 100.0, 100.0), disp("b", "b", 500.0, 0.0, 50.0, 50.0)] };
         let b = DisplayId("b".into());
+        let at = |x, y| Rect { x, y, w: 50.0, h: 50.0 };
         // Dropped overlapping the right part of "a": pushed out to its right edge.
-        assert_eq!(layout.snap(&b, Rect { x: 80.0, y: 20.0, w: 50.0, h: 50.0 }), Rect { x: 100.0, y: 20.0, w: 50.0, h: 50.0 });
-        // Dropped far below: keeps at least a pixel of shared edge.
-        assert_eq!(layout.snap(&b, Rect { x: 10.0, y: 400.0, w: 50.0, h: 50.0 }), Rect { x: 10.0, y: 100.0, w: 50.0, h: 50.0 });
+        assert_eq!(layout.snap(&b, at(80.0, 20.0), 40.0), at(100.0, 20.0));
+        // Dropped just below: pulled flush and left-aligned.
+        assert_eq!(layout.snap(&b, at(10.0, 120.0), 40.0), at(0.0, 100.0));
+        // Right of it, nearly top-aligned: flush and top-aligned.
+        assert_eq!(layout.snap(&b, at(130.0, 8.0), 40.0), at(100.0, 0.0));
+        // Pulled out of reach: stays where dropped.
+        assert_eq!(layout.snap(&b, at(10.0, 400.0), 40.0), at(10.0, 400.0));
+        // No magnet (keyboard nudges): free unless it overlaps.
+        assert_eq!(layout.snap(&b, at(103.0, 7.0), 0.0), at(103.0, 7.0));
+    }
+
+    #[test]
+    fn zones_block_crossings_and_wall_off_dead_areas() {
+        let zone = |kind, x, y, w, h| Zone { kind, rect: Rect { x, y, w, h } };
+        let mut layout = Layout { displays: vec![disp("a", "a", 0.0, 0.0, 100.0, 100.0), disp("b", "b", 100.0, 0.0, 100.0, 100.0)] };
+        let (a, b) = (DisplayId("a".into()), DisplayId("b".into()));
+        let right = |y| Point { x: 99.0, y };
+        // a's right edge, top half: no way out.
+        layout.displays[0].zones = vec![zone(ZoneKind::BlockOut, 0.9, 0.0, 0.1, 0.5)];
+        assert!(layout.cross(&a, Edge::Right, right(20.0), PLAIN).is_none());
+        assert!(layout.cross(&a, Edge::Right, right(70.0), PLAIN).is_some());
+        // ...but coming back in through it is fine.
+        assert!(layout.cross(&b, Edge::Left, Point { x: 100.0, y: 20.0 }, PLAIN).is_some());
+        // b's left edge, bottom half: no way in.
+        layout.displays[1].zones = vec![zone(ZoneKind::BlockIn, 0.0, 0.5, 0.1, 0.5)];
+        assert!(layout.cross(&a, Edge::Right, right(70.0), PLAIN).is_none());
+
+        // A dead square in the middle of b: the cursor slides along it, never in.
+        layout.displays[1].zones = vec![zone(ZoneKind::Dead, 0.4, 0.4, 0.2, 0.2)];
+        let d = layout.get(&b).unwrap();
+        assert_eq!(d.zone_at(Point { x: 150.0, y: 50.0 }), Some(ZoneKind::Dead));
+        assert_eq!(d.wall(Point { x: 130.0, y: 45.0 }, Point { x: 145.0, y: 50.0 }), Point { x: 130.0, y: 50.0 });
+        // Already inside: out the nearest side.
+        assert_eq!(d.wall(Point { x: 142.0, y: 50.0 }, Point { x: 142.0, y: 50.0 }), Point { x: 139.0, y: 50.0 });
+        assert!(layout.cross(&a, Edge::Right, right(50.0), PLAIN).is_some(), "the edge is clear");
+        // Covering everything: left alone rather than trapping the cursor.
+        layout.displays[1].zones = vec![zone(ZoneKind::Dead, 0.0, 0.0, 1.0, 1.0)];
+        let p = Point { x: 150.0, y: 50.0 };
+        assert_eq!(layout.get(&b).unwrap().wall(p, p), p);
     }
 
     #[test]

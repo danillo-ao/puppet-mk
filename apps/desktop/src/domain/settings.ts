@@ -29,6 +29,17 @@ export interface Display {
   scale: number;
   /** Off = skipped when switching; the machine itself is untouched. */
   enabled: boolean;
+  /** Spec 13, drawn by the master; never overlapping. */
+  zones: Zone[];
+}
+
+/** dead: the cursor can't go in; block-in / block-out: it can't arrive / leave through it. */
+export type ZoneKind = "dead" | "block-in" | "block-out";
+
+/** `rect` is in fractions (0..1) of the display's size. */
+export interface Zone {
+  kind: ZoneKind;
+  rect: Rect;
 }
 
 export interface DisplaySettings {

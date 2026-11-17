@@ -42,6 +42,8 @@ pub enum Action {
     Grab,
     /// Show the local cursor at this OS point.
     Release(Point),
+    /// Put the visible local cursor at this OS point: a dead zone held it back (spec 13).
+    Warp(Point),
     SetCapsLock(bool),
     Send(ClientId, Msg),
     /// The panic key brought the cursor home: tell the user (spec 9).
@@ -171,7 +173,8 @@ impl Switcher {
                 }
                 // The move that crossed is swallowed too: on Windows letting it through puts the
                 // cursor back on the border after `grab` parked it, so every later delta is off.
-                (self.remote.is_some(), out)
+                // Same for a move a dead zone held back: it would undo the warp.
+                (self.remote.is_some() || matches!(out.last(), Some(Action::Warp(_))), out)
             }
             Captured::Input(e) => {
                 self.track(e);
@@ -290,6 +293,14 @@ impl Switcher {
         let at = Point { x: at.x.clamp(b.x, b.x + b.w - 1.0), y: at.y.clamp(b.y, b.y + b.h - 1.0) };
         let Some(ld) = self.cfg.layout.get(&os.id) else { return };
         let (from, p) = (ld.id.clone(), Point { x: ld.bounds.x + at.x - b.x, y: ld.bounds.y + at.y - b.y });
+        let prev = self.last_local.filter(|q| ld.bounds.contains(*q)).unwrap_or(p);
+        let held = ld.wall(prev, p);
+        if held != p {
+            self.last_local = Some(held);
+            self.edge = None;
+            out.push(Action::Warp(Point { x: b.x + held.x - ld.bounds.x, y: b.y + held.y - ld.bounds.y }));
+            return;
+        }
         self.last_local = Some(p);
         // The OS stops the cursor on the border pixel; pushing on (or sliding along) it switches.
         let edge = if at.x <= b.x + 0.5 && dx <= 0.0 {
@@ -336,8 +347,12 @@ impl Switcher {
         let Some(d) = self.cfg.layout.get(&r.display).cloned() else { return self.go_home(None, out) };
         let b = d.bounds;
         let want = Point { x: r.pos.x + dx, y: r.pos.y + dy };
-        let pos = Point { x: want.x.clamp(b.x, b.x + b.w - 1.0), y: want.y.clamp(b.y, b.y + b.h - 1.0) };
-        let edge = if want.x < b.x {
+        let clamped = Point { x: want.x.clamp(b.x, b.x + b.w - 1.0), y: want.y.clamp(b.y, b.y + b.h - 1.0) };
+        let pos = d.wall(r.pos, clamped);
+        // Held back by a dead zone: it never reached the border.
+        let edge = if pos != clamped {
+            None
+        } else if want.x < b.x {
             Some(Edge::Left)
         } else if want.x > b.x + b.w - 1.0 {
             Some(Edge::Right)
@@ -414,6 +429,8 @@ impl Switcher {
             .unwrap_or(target)
             .clone();
         let pos = if inside(&display.bounds, want, 0.0) { want } else { entry };
+        // A remembered point may sit in a zone drawn since.
+        let pos = display.wall(pos, pos);
         if let Some(old) = self.remote.take() {
             self.returns.leave(&old.client, old.pos);
             out.push(Action::Send(old.client, Msg::Leave));
@@ -435,6 +452,7 @@ impl Switcher {
         let mine = || self.cfg.layout.displays.iter().filter(|d| d.client == me);
         let center = mine().next().map(|d| center(&d.bounds));
         let p = self.returns.enter(&me, entry.or(self.last_local).or(center).unwrap_or(Point { x: 0.0, y: 0.0 }));
+        let p = mine().find(|d| inside(&d.bounds, p, 0.0)).map_or(p, |d| d.wall(p, p));
         // Canvas → this OS: through the local display under the point, else the first one.
         let at = mine()
             .find(|d| inside(&d.bounds, p, 0.0))
@@ -532,6 +550,7 @@ mod tests {
             bounds: Rect { x, y: 0.0, w, h: 100.0 },
             scale: 1.0,
             enabled: true,
+            zones: vec![],
         }
     }
 
@@ -585,6 +604,27 @@ mod tests {
             vec![Action::Send(p, Msg::Leave), Action::Release(Point { x: 599.0, y: 80.0 }), Action::SetCapsLock(false)]
         );
         assert!(!s.is_remote());
+    }
+
+    #[test]
+    fn dead_zones_hold_the_cursor_back_on_both_sides() {
+        use puppet_domain::{Zone, ZoneKind};
+        let mut s = switcher();
+        let strip = |x| vec![Zone { kind: ZoneKind::Dead, rect: Rect { x, y: 0.0, w: 0.2, h: 1.0 } }];
+        // m1: dead at 40..60 on the canvas, 540..560 on its OS.
+        s.cfg.layout.displays[0].zones = strip(0.4);
+        motion(&mut s, 530.0, 80.0, 3.0, 0.0);
+        assert_eq!(motion(&mut s, 545.0, 80.0, 15.0, 0.0), (true, vec![Action::Warp(Point { x: 530.0, y: 80.0 })]));
+
+        // p1: dead at 180..220 on the canvas.
+        s.cfg.layout.displays[0].zones.clear();
+        s.cfg.layout.displays[1].zones = strip(0.4);
+        motion(&mut s, 599.0, 80.0, 3.0, 0.0);
+        let p = ClientId("p".into());
+        let to = |x, y| vec![Action::Send(p.clone(), Msg::MoveTo { display: DisplayId("p1".into()), x, y })];
+        assert_eq!(motion(&mut s, 0.0, 0.0, 75.0, 0.0).1, to(75.0, 30.0));
+        assert_eq!(motion(&mut s, 0.0, 0.0, 10.0, 0.0).1, to(75.0, 30.0), "a wall");
+        assert_eq!(motion(&mut s, 0.0, 0.0, 10.0, 5.0).1, to(75.0, 35.0), "slides along it");
     }
 
     #[test]

@@ -144,6 +144,7 @@ impl Master {
                     let _ = self.out.send(Out::LeftHome);
                 }
                 Action::Release(at) => input::release(at),
+                Action::Warp(at) => input::warp(at),
                 Action::SetCapsLock(on) if self.sync_caps_lock.load(Ordering::Relaxed) => input::set_caps_lock(on),
                 Action::SetCapsLock(_) => {}
                 Action::Send(id, msg) => {

@@ -202,12 +202,17 @@ pub fn grab() {
 }
 
 pub fn release(at: Point) {
-    let _ = CGDisplay::warp_mouse_cursor_position(CGPoint::new(at.x, at.y));
-    // Re-associating also lifts the short input freeze macOS applies after a warp.
-    let _ = CGDisplay::associate_mouse_and_mouse_cursor_position(true);
+    warp(at);
     if HIDDEN.swap(false, Ordering::SeqCst) {
         let _ = CGDisplay::main().show_cursor();
     }
+}
+
+/// Move the visible cursor.
+pub fn warp(at: Point) {
+    let _ = CGDisplay::warp_mouse_cursor_position(CGPoint::new(at.x, at.y));
+    // Re-associating also lifts the short input freeze macOS applies after a warp.
+    let _ = CGDisplay::associate_mouse_and_mouse_cursor_position(true);
 }
 
 pub fn caps_lock() -> bool {

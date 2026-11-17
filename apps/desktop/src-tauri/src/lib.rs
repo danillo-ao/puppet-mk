@@ -7,7 +7,7 @@ use std::{net::ToSocketAddrs, time::Duration};
 use puppet_application::{AppResult, ports::SettingsRepository, use_cases};
 use puppet_domain::{
     ClientId, ClientSettings, DisplayId, DisplaySettings, GeneralSettings, MacosSettings, Mode, NetworkInterface, Peer,
-    PermissionKind, ServiceState, Settings, SystemStatus,
+    PermissionKind, Rect, ServiceState, Settings, SystemStatus, Zone,
 };
 use puppet_infrastructure::{
     input,
@@ -148,9 +148,23 @@ fn edit<T>(f: impl FnOnce(&mut Settings) -> Result<T, puppet_domain::DomainError
     use_cases::edit(&repo()?, f).map_err(|e| e.to_string())
 }
 
+/// `reach`: snap distance in layout pixels (spec 13); 0 places it as asked unless it overlaps.
 #[tauri::command]
-fn move_display(id: DisplayId, x: f64, y: f64) -> CmdResult<Settings> {
-    edit(|s| s.move_display(&id, x, y))
+fn move_display(id: DisplayId, x: f64, y: f64, reach: f64) -> CmdResult<Settings> {
+    edit(|s| s.move_display(&id, x, y, reach))
+}
+
+/// Where `move_display` would put it, without saving: the live preview while dragging.
+#[tauri::command]
+fn snap_display(id: DisplayId, x: f64, y: f64, reach: f64) -> CmdResult<Rect> {
+    let layout = repo()?.load().map_err(|e| e.to_string())?.layout;
+    let d = layout.get(&id).ok_or_else(|| puppet_domain::DomainError::UnknownDisplay.to_string())?;
+    Ok(layout.snap(&id, Rect { x, y, ..d.bounds }, reach))
+}
+
+#[tauri::command]
+fn set_display_zones(id: DisplayId, zones: Vec<Zone>) -> CmdResult<Settings> {
+    edit(|s| s.set_display_zones(&id, zones))
 }
 
 #[tauri::command]
@@ -280,6 +294,8 @@ pub fn run() {
             restart_puppet,
             refresh_displays,
             move_display,
+            snap_display,
+            set_display_zones,
             set_display_enabled,
             set_display_settings,
             save_profile,
