@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { RotateCw, Trash2 } from "lucide-react";
+import { Check, PencilRuler, RotateCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { SectionProps } from "@/app/App";
 import { EmptyState, Page, Panel } from "@/components/layout/PageHeader";
@@ -21,10 +22,22 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
   const fail = useCallback((e: unknown) => toast.error(t("errors.backend", { message: String(e) })), [t]);
   const [scanning, setScanning] = useState(false);
   const [pending, setPending] = useState(false);
+  // Spec 13: the display whose zones are being drawn, and the one that morphs between the
+  // arrangement and the editor (kept after closing so it can shrink back into place).
+  const [editing, setEditing] = useState<string | null>(null);
+  const [morph, setMorph] = useState<string | null>(null);
+  const openZones = (id: string) => {
+    flushSync(() => setMorph(id));
+    viewTransition(() => setEditing(id));
+  };
+  const closeZones = () => viewTransition(() => setEditing(null));
 
   const refresh = useCallback(() => {
     setScanning(true);
-    backend.refreshDisplays().then(onSettingsChange, fail).finally(() => setScanning(false));
+    backend
+      .refreshDisplays()
+      .then(onSettingsChange, fail)
+      .finally(() => setScanning(false));
   }, [fail, onSettingsChange]);
   useEffect(refresh, [refresh]);
 
@@ -41,50 +54,80 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
       ? settings.client.name
       : (settings.puppets.find((p) => p.client.id === d.client)?.client.name ?? t("role.master"));
   const remote = displays.filter((d) => d.client !== settings.client.id);
-  const setOption = (patch: Partial<DisplaySettings>) =>
-    run(backend.setDisplaySettings({ ...settings.display_settings, ...patch }));
+  const setOption = (patch: Partial<DisplaySettings>) => run(backend.setDisplaySettings({ ...settings.display_settings, ...patch }));
+  const edited = master ? displays.find((d) => d.id === editing) : undefined;
 
   return (
     <Page title={t("pages.displays.title")} lead={t("pages.displays.lead")}>
       <Panel
-        title={t("displays.canvas")}
+        title={edited ? t("displays.zoneCanvas", { name: edited.name }) : t("displays.canvas")}
         hint={
-          <>
-            {t(master ? "displays.arrangeHintMaster" : "displays.arrangeHint")}
-            {settings.active_profile && <> {t("displays.activeProfile", { name: settings.active_profile })}</>}
-          </>
+          edited ? (
+            t("displays.zonesHint")
+          ) : (
+            <>
+              {t(master ? "displays.arrangeHintMaster" : "displays.arrangeHint")}
+              {settings.active_profile && (
+                <>
+                  {" "}
+                  {t("displays.activeProfile", {
+                    name: settings.active_profile,
+                  })}
+                </>
+              )}
+            </>
+          )
         }
         action={
-          <div className="flex items-center gap-1.5">
-            {/* Spec 8: toggle profiles right where the arrangement is. */}
-            {master && settings.profiles.length > 0 && (
-              <select
-                aria-label={t("displays.profiles")}
-                value={settings.active_profile ?? ""}
-                disabled={pending}
-                onChange={(e) => run(backend.activateProfile(e.target.value))}
-                className={`${select} h-7 w-44 text-[13px]`}
-              >
-                {!settings.active_profile && (
-                  <option value="" disabled>
-                    {t("displays.noProfile")}
-                  </option>
-                )}
-                {settings.profiles.map((p) => (
-                  <option key={p.name} value={p.name}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <Button variant="ghost" size="sm" onClick={refresh} disabled={scanning}>
-              <RotateCw className={cn(scanning && "motion-safe:animate-spin")} />
-              {t("pages.network.refresh")}
+          edited ? (
+            <Button size="sm" onClick={closeZones}>
+              <Check />
+              {t("displays.done")}
             </Button>
-          </div>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              {/* Spec 8: toggle profiles right where the arrangement is. */}
+              {master && settings.profiles.length > 0 && (
+                <select
+                  aria-label={t("displays.profiles")}
+                  value={settings.active_profile ?? ""}
+                  disabled={pending}
+                  onChange={(e) => run(backend.activateProfile(e.target.value))}
+                  className={`${select} h-7 w-44 text-[13px]`}
+                >
+                  {!settings.active_profile && (
+                    <option value="" disabled>
+                      {t("displays.noProfile")}
+                    </option>
+                  )}
+                  {settings.profiles.map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <Button variant="ghost" size="sm" onClick={refresh} disabled={scanning}>
+                <RotateCw className={cn(scanning && "motion-safe:animate-spin")} />
+                {t("pages.network.refresh")}
+              </Button>
+            </div>
+          )
         }
       >
-        {displays.length === 0 ? (
+        {edited ? (
+          <div className="p-2">
+            <ZoneEditor
+              key={edited.id}
+              display={edited}
+              owner={owner(edited)}
+              local={edited.client === settings.client.id}
+              disabled={pending}
+              onChange={(zones) => run(backend.setDisplayZones(edited.id, zones))}
+              onClose={closeZones}
+            />
+          </div>
+        ) : displays.length === 0 ? (
           <EmptyState>{scanning ? t("displays.reading") : t("pages.displays.empty")}</EmptyState>
         ) : (
           <div className="p-2">
@@ -95,6 +138,8 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
               disabled={pending}
               onMove={(id, x, y, reach) => run(backend.moveDisplay(id, x, y, reach))}
               onToggle={master ? (d) => run(backend.setDisplayEnabled(d.id, !d.enabled)) : undefined}
+              onEditZones={master ? openZones : undefined}
+              morph={morph}
             />
           </div>
         )}
@@ -119,18 +164,19 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
         </Panel>
       </fieldset>
 
-      {master && displays.length > 0 && (
-        <Zones
-          displays={displays}
-          owner={owner}
-          disabled={pending}
-          onChange={(id, zones) => run(backend.setDisplayZones(id, zones))}
-        />
-      )}
-
       {master && <Profiles settings={settings} owner={owner} disabled={pending} run={run} />}
     </Page>
   );
+}
+
+/** Animate a state change with the View Transitions API where the webview has it (and the
+ * user allows motion); otherwise just apply it. */
+function viewTransition(update: () => void) {
+  const doc = document as Document & {
+    startViewTransition?: (cb: () => void) => unknown;
+  };
+  if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return update();
+  doc.startViewTransition(() => flushSync(update));
 }
 
 /** Canvas fit: logical px → screen px, frozen while dragging so the view does not jump. */
@@ -146,7 +192,11 @@ function fitFor(displays: Display[], width: number): Fit {
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const k = Math.min((width - PAD * 2) / (maxX - minX), (CANVAS_H - PAD * 2) / (maxY - minY));
   // Centre the arrangement.
-  return { k, ox: (width - (maxX - minX) * k) / 2 - minX * k, oy: (CANVAS_H - (maxY - minY) * k) / 2 - minY * k };
+  return {
+    k,
+    ox: (width - (maxX - minX) * k) / 2 - minX * k,
+    oy: (CANVAS_H - (maxY - minY) * k) / 2 - minY * k,
+  };
 }
 
 function Arrangement({
@@ -156,6 +206,8 @@ function Arrangement({
   disabled,
   onMove,
   onToggle,
+  onEditZones,
+  morph,
 }: {
   displays: Display[];
   localClient: string;
@@ -164,6 +216,10 @@ function Arrangement({
   onMove: (id: string, x: number, y: number, reach: number) => Promise<unknown>;
   /** Master: turns a puppet's screen on/off from the screen itself. */
   onToggle?: (d: Display) => void;
+  /** Master: opens the zone editor of a screen (spec 13). */
+  onEditZones?: (id: string) => void;
+  /** The screen that morphs into / out of the zone editor. */
+  morph: string | null;
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
@@ -171,6 +227,9 @@ function Arrangement({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Measured now, not on the observer's first callback: the zone editor's morph back needs
+    // the screens in the very first frame.
+    setWidth(el.getBoundingClientRect().width);
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
@@ -179,9 +238,23 @@ function Arrangement({
   // Pointer drag: where it started, where the pointer has it (`raw`) and the next position
   // to ask the backend to snap. The preview shows the snapped place, so the magnet is felt
   // while dragging and pulling further breaks free.
-  type Drag = { id: string; px: number; py: number; x: number; y: number; fit: Fit; raw?: Point; ask?: Point; busy?: boolean };
+  type Drag = {
+    id: string;
+    px: number;
+    py: number;
+    x: number;
+    y: number;
+    fit: Fit;
+    raw?: Point;
+    ask?: Point;
+    busy?: boolean;
+  };
   const drag = useRef<Drag | null>(null);
-  const [preview, setPreview] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [preview, setPreview] = useState<{
+    id: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const live = fitFor(displays, width || 1);
   const fit = drag.current?.fit ?? live;
 
@@ -208,12 +281,22 @@ function Arrangement({
   const down = (e: PointerEvent, d: Display) => {
     if (disabled || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { id: d.id, px: e.clientX, py: e.clientY, x: d.bounds.x, y: d.bounds.y, fit: live };
+    drag.current = {
+      id: d.id,
+      px: e.clientX,
+      py: e.clientY,
+      x: d.bounds.x,
+      y: d.bounds.y,
+      fit: live,
+    };
   };
   const move = (e: PointerEvent) => {
     const g = drag.current;
     if (!g) return;
-    g.raw = g.ask = { x: g.x + (e.clientX - g.px) / g.fit.k, y: g.y + (e.clientY - g.py) / g.fit.k };
+    g.raw = g.ask = {
+      x: g.x + (e.clientX - g.px) / g.fit.k,
+      y: g.y + (e.clientY - g.py) / g.fit.k,
+    };
     // Follow the pointer until the first snap answer is back.
     setPreview((p) => (p?.id === g.id ? p : { id: g.id, ...g.raw! }));
     snap(g);
@@ -230,7 +313,12 @@ function Arrangement({
   // neighbour is pushed back flush against it.
   const key = (e: KeyboardEvent, d: Display) => {
     const step = e.shiftKey ? 100 : 20;
-    const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    const delta = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    }[e.key];
     if (!delta || disabled) return;
     e.preventDefault();
     commit(d.id, d.bounds.x + delta[0], d.bounds.y + delta[1], 0);
@@ -254,7 +342,7 @@ function Arrangement({
             <div
               key={d.id}
               className={cn(
-                "absolute",
+                "group absolute",
                 // Snap back into place after a drop; follow the pointer 1:1 while dragging.
                 dragging ? "z-10" : "transition-[left,top] duration-300 ease-(--ease-out)",
               )}
@@ -263,6 +351,7 @@ function Arrangement({
                 top: at.y * fit.k + fit.oy,
                 width: d.bounds.w * fit.k,
                 height: d.bounds.h * fit.k,
+                viewTransitionName: morph === d.id ? "zone-display" : undefined,
               }}
             >
               <button
@@ -273,8 +362,17 @@ function Arrangement({
                 onPointerUp={up}
                 onPointerCancel={up}
                 onKeyDown={(e) => key(e, d)}
-                aria-label={t("displays.boxLabel", { name: d.name, owner: owner(d), size: native })}
-                title={t("displays.info", { name: d.name, size: native, scale: Math.round(d.scale * 100), owner: owner(d) })}
+                aria-label={t("displays.boxLabel", {
+                  name: d.name,
+                  owner: owner(d),
+                  size: native,
+                })}
+                title={t("displays.info", {
+                  name: d.name,
+                  size: native,
+                  scale: Math.round(d.scale * 100),
+                  owner: owner(d),
+                })}
                 className={cn(
                   "absolute inset-0 flex cursor-grab touch-none flex-col items-start justify-end overflow-hidden rounded-md border-2 p-2 text-left shadow-[0_2px_8px_-2px_rgb(0_0_0/0.18)] outline-none select-none active:cursor-grabbing focus-visible:ring-3 focus-visible:ring-role/30",
                   dragging
@@ -298,17 +396,36 @@ function Arrangement({
                 <span className="w-full truncate text-[11px] text-muted-foreground">{owner(d)}</span>
                 <span className="w-full truncate font-mono text-[11px] text-muted-foreground tabular-nums">{native}</span>
               </button>
-              {onToggle && !local && !dragging && (
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={d.enabled}
-                  disabled={disabled}
-                  onChange={() => onToggle(d)}
-                  aria-label={t("displays.use", { name: d.name, owner: owner(d) })}
-                  title={t(d.enabled ? "displays.useOn" : "displays.useOff")}
-                  className={cn(checkbox, "absolute top-3 right-2 z-10 origin-top-right scale-[0.8]")}
-                />
+              {!dragging && (onEditZones || (onToggle && !local)) && (
+                <div className="absolute top-2.5 right-2 z-10 flex items-center gap-1">
+                  {onEditZones && (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => onEditZones(d.id)}
+                      aria-label={t("displays.editZones", { name: d.name })}
+                      title={t("displays.editZones", { name: d.name })}
+                      className="grid size-6 place-items-center rounded-md text-muted-foreground opacity-70 transition-[opacity,background-color,color] duration-150 ease-(--ease-out) outline-none group-hover:opacity-100 hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-role/30 active:scale-95 [&_svg]:size-3.5"
+                    >
+                      <PencilRuler />
+                    </button>
+                  )}
+                  {onToggle && !local && (
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={d.enabled}
+                      disabled={disabled}
+                      onChange={() => onToggle(d)}
+                      aria-label={t("displays.use", {
+                        name: d.name,
+                        owner: owner(d),
+                      })}
+                      title={t(d.enabled ? "displays.useOn" : "displays.useOff")}
+                      className={cn(checkbox, "origin-right scale-[0.8]")}
+                    />
+                  )}
+                </div>
               )}
             </div>
           );
@@ -326,7 +443,12 @@ const kindStyle: Record<ZoneKind, string> = {
   "block-out": "border-dotted border-puppet bg-puppet/20",
 };
 const pct = (v: number) => `${v * 100}%`;
-const place = (r: Rect) => ({ left: pct(r.x), top: pct(r.y), width: pct(r.w), height: pct(r.h) });
+const place = (r: Rect) => ({
+  left: pct(r.x),
+  top: pct(r.y),
+  width: pct(r.w),
+  height: pct(r.h),
+});
 
 /** A display's zones, drawn inside its box on the arrangement. */
 function ZoneMarks({ zones }: { zones: Zone[] }) {
@@ -345,53 +467,24 @@ const stick = (v: number) => (v < STICK ? 0 : v > 1 - STICK ? 1 : v);
 const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Spec 13, master only: pick a screen and draw its zones. */
-function Zones({
-  displays,
-  owner,
-  disabled,
-  onChange,
-}: {
-  displays: Display[];
-  owner: (d: Display) => string;
-  disabled: boolean;
-  onChange: (id: string, zones: Zone[]) => Promise<unknown>;
-}) {
-  const { t } = useTranslation();
-  const [id, setId] = useState(displays[0].id);
-  const display = displays.find((d) => d.id === id) ?? displays[0];
-  return (
-    <Panel
-      title={t("displays.zones")}
-      hint={t("displays.zonesHint")}
-      action={
-        <select
-          aria-label={t("displays.zoneScreen")}
-          value={display.id}
-          onChange={(e) => setId(e.target.value)}
-          className={`${select} h-7 w-56 text-[13px]`}
-        >
-          {displays.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name} · {owner(d)}
-            </option>
-          ))}
-        </select>
-      }
-    >
-      <ZoneEditor key={display.id} display={display} disabled={disabled} onChange={(zones) => onChange(display.id, zones)} />
-    </Panel>
-  );
-}
+/** Height of the drawing surface: the arrangement canvas minus the toolbar. */
+const SURFACE_H = CANVAS_H - 76;
 
+/** Spec 13, master only: draw a screen's zones. Fills the arrangement canvas while open. */
 function ZoneEditor({
   display,
+  owner,
+  local,
   disabled,
   onChange,
+  onClose,
 }: {
   display: Display;
+  owner: string;
+  local: boolean;
   disabled: boolean;
   onChange: (zones: Zone[]) => Promise<unknown>;
+  onClose: () => void;
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
@@ -399,7 +492,14 @@ function ZoneEditor({
   const [selected, setSelected] = useState<number | null>(null);
   const [kind, setKind] = useState<ZoneKind>("dead");
   // `anchor` set: drawing or resizing from that fixed corner; else moving from `from`.
-  const op = useRef<{ i: number; isNew: boolean; anchor?: Point; from?: Point; start?: Rect; moved?: boolean } | null>(null);
+  const op = useRef<{
+    i: number;
+    isNew: boolean;
+    anchor?: Point;
+    from?: Point;
+    start?: Rect;
+    moved?: boolean;
+  } | null>(null);
   useEffect(() => {
     if (!op.current) setZones(display.zones);
   }, [display.zones]);
@@ -421,16 +521,17 @@ function ZoneEditor({
 
   const at = (e: PointerEvent): Point => {
     const r = ref.current!.getBoundingClientRect();
-    return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1) };
+    return {
+      x: clamp((e.clientX - r.left) / r.width, 0, 1),
+      y: clamp((e.clientY - r.top) / r.height, 0, 1),
+    };
   };
   const begin = (e: PointerEvent, i: number, anchor?: Point) => {
     if (disabled || e.button !== 0) return;
     e.stopPropagation();
     ref.current!.setPointerCapture(e.pointerId);
     const isNew = i === zones.length;
-    op.current = isNew
-      ? { i, isNew, anchor: at(e) }
-      : { i, isNew, anchor, from: at(e), start: zones[i].rect };
+    op.current = isNew ? { i, isNew, anchor: at(e) } : { i, isNew, anchor, from: at(e), start: zones[i].rect };
     setSelected(isNew ? null : i);
   };
   const move = (e: PointerEvent) => {
@@ -440,12 +541,21 @@ function ZoneEditor({
     let rect: Rect;
     if (o.anchor) {
       const q = { x: stick(p.x), y: stick(p.y) };
-      rect = { x: Math.min(o.anchor.x, q.x), y: Math.min(o.anchor.y, q.y), w: Math.abs(q.x - o.anchor.x), h: Math.abs(q.y - o.anchor.y) };
+      rect = {
+        x: Math.min(o.anchor.x, q.x),
+        y: Math.min(o.anchor.y, q.y),
+        w: Math.abs(q.x - o.anchor.x),
+        h: Math.abs(q.y - o.anchor.y),
+      };
     } else {
       const s = o.start!;
       const x = clamp(s.x + p.x - o.from!.x, 0, 1 - s.w);
       const y = clamp(s.y + p.y - o.from!.y, 0, 1 - s.h);
-      rect = { ...s, x: x < STICK ? 0 : x + s.w > 1 - STICK ? 1 - s.w : x, y: y < STICK ? 0 : y + s.h > 1 - STICK ? 1 - s.h : y };
+      rect = {
+        ...s,
+        x: x < STICK ? 0 : x + s.w > 1 - STICK ? 1 - s.w : x,
+        y: y < STICK ? 0 : y + s.h > 1 - STICK ? 1 - s.h : y,
+      };
     }
     rect = { x: r4(rect.x), y: r4(rect.y), w: r4(rect.w), h: r4(rect.h) };
     // Never onto another zone, and an existing one never shrinks to nothing.
@@ -471,8 +581,16 @@ function ZoneEditor({
 
   const { w, h } = display.bounds;
   return (
-    <div className="grid gap-3 p-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        if (selected !== null) setSelected(null);
+        else onClose();
+      }}
+      className="flex flex-col overflow-hidden rounded-lg bg-muted/40 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[14px_14px]"
+      style={{ height: CANVAS_H }}
+    >
+      <div className="flex min-h-11 flex-wrap items-center gap-2 px-2.5 pt-2.5" style={{ viewTransitionName: "zone-toolbar" }}>
         <div role="radiogroup" aria-label={t("displays.zoneKind")} className="flex rounded-lg border bg-muted/40 p-0.5">
           {kinds.map((k) => (
             <button
@@ -506,57 +624,78 @@ function ZoneEditor({
           </Button>
         )}
       </div>
-      <div
-        ref={ref}
-        role="group"
-        aria-label={t("displays.zoneCanvas", { name: display.name })}
-        onPointerDown={(e) => begin(e, zones.length)}
-        onPointerMove={move}
-        onPointerUp={end}
-        onPointerCancel={end}
-        onKeyDown={(e) => e.key === "Escape" && setSelected(null)}
-        className="relative mx-auto max-w-full cursor-crosshair touch-none overflow-hidden rounded-md border-2 border-input bg-muted/40 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[14px_14px] select-none"
-        style={{ aspectRatio: `${w} / ${h}`, width: `min(100%, ${(260 * w) / h}px)` }}
-      >
-        {zones.map((z, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-pressed={selected === i}
-            aria-label={t("displays.zoneLabel", { kind: t(`displays.zoneKinds.${z.kind}`), n: i + 1 })}
-            onPointerDown={(e) => begin(e, i)}
-            onFocus={() => setSelected(i)}
-            onKeyDown={(e) => {
-              if (e.key === "Delete" || e.key === "Backspace") {
-                e.preventDefault();
-                remove(i);
-              }
-            }}
-            className={cn(
-              "absolute cursor-move border-2 outline-none focus-visible:ring-3 focus-visible:ring-role/30",
-              kindStyle[z.kind],
-              selected === i && "z-10 ring-2 ring-role/50",
-            )}
-            style={place(z.rect)}
-          >
-            {selected === i &&
-              [0, 1].flatMap((cx) =>
-                [0, 1].map((cy) => (
-                  <span
-                    key={`${cx}${cy}`}
-                    aria-hidden
-                    // The opposite corner stays put while this one is dragged.
-                    onPointerDown={(e) => begin(e, i, { x: cx ? z.rect.x : z.rect.x + z.rect.w, y: cy ? z.rect.y : z.rect.y + z.rect.h })}
-                    className={cn(
-                      "absolute size-3 -translate-1/2 rounded-full border-2 border-role bg-background",
-                      cx === cy ? "cursor-nwse-resize" : "cursor-nesw-resize",
-                    )}
-                    style={{ left: pct(cx), top: pct(cy) }}
-                  />
-                )),
+      <div className="flex min-h-0 flex-1 items-center justify-center p-4">
+        <div
+          ref={ref}
+          role="group"
+          aria-label={t("displays.zoneCanvas", { name: display.name })}
+          onPointerDown={(e) => begin(e, zones.length)}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+          className={cn(
+            "relative max-h-full max-w-full cursor-crosshair touch-none overflow-hidden rounded-md border-2 shadow-[0_12px_28px_-10px_rgb(0_0_0/0.35)] select-none",
+            local ? "border-role bg-[color-mix(in_srgb,var(--card),var(--role)_10%)]" : "border-input bg-card",
+          )}
+          style={{
+            aspectRatio: `${w} / ${h}`,
+            width: `min(100%, ${(SURFACE_H * w) / h}px)`,
+            viewTransitionName: "zone-display",
+          }}
+        >
+          {/* Same face as on the arrangement, so the morph reads as one screen growing. */}
+          <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1.5", local ? "bg-role/70" : "bg-input/70")} />
+          <span aria-hidden className="pointer-events-none absolute bottom-2 left-2.5 text-xs text-muted-foreground/70">
+            <span className="font-semibold">{display.name}</span> · {owner}
+          </span>
+          {zones.map((z, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-pressed={selected === i}
+              aria-label={t("displays.zoneLabel", {
+                kind: t(`displays.zoneKinds.${z.kind}`),
+                n: i + 1,
+              })}
+              onPointerDown={(e) => begin(e, i)}
+              onFocus={() => setSelected(i)}
+              onKeyDown={(e) => {
+                if (e.key === "Delete" || e.key === "Backspace") {
+                  e.preventDefault();
+                  remove(i);
+                }
+              }}
+              className={cn(
+                "absolute cursor-move border-2 outline-none focus-visible:ring-3 focus-visible:ring-role/30",
+                kindStyle[z.kind],
+                selected === i && "z-10 ring-2 ring-role/50",
               )}
-          </button>
-        ))}
+              style={place(z.rect)}
+            >
+              {selected === i &&
+                [0, 1].flatMap((cx) =>
+                  [0, 1].map((cy) => (
+                    <span
+                      key={`${cx}${cy}`}
+                      aria-hidden
+                      // The opposite corner stays put while this one is dragged.
+                      onPointerDown={(e) =>
+                        begin(e, i, {
+                          x: cx ? z.rect.x : z.rect.x + z.rect.w,
+                          y: cy ? z.rect.y : z.rect.y + z.rect.h,
+                        })
+                      }
+                      className={cn(
+                        "absolute size-3 -translate-1/2 rounded-full border-2 border-role bg-background",
+                        cx === cy ? "cursor-nwse-resize" : "cursor-nesw-resize",
+                      )}
+                      style={{ left: pct(cx), top: pct(cy) }}
+                    />
+                  )),
+                )}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -632,7 +771,11 @@ function Profiles({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{p.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    <span className="font-mono">{t("displays.profileCount", { count: p.layout.displays.length })}</span>
+                    <span className="font-mono">
+                      {t("displays.profileCount", {
+                        count: p.layout.displays.length,
+                      })}
+                    </span>
                     {" · "}
                     {[...new Set(p.layout.displays.map(owner))].join(", ")}
                   </span>

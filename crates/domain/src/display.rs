@@ -221,7 +221,7 @@ impl Layout {
             return round(snapped.unwrap_or(want));
         }
         let clamp = |v: f64, lo: f64, hi: f64| v.max(lo).min(hi);
-        others
+        let flush = others
             .iter()
             .flat_map(|o| {
                 // Keep at least 1 px of shared edge so the two displays can be crossed.
@@ -231,8 +231,9 @@ impl Layout {
             })
             .map(|(x, y)| round(Rect { x, y, ..want }))
             .filter(|c| free(c))
-            .min_by(|a, b| dist2(a, &want).total_cmp(&dist2(b, &want)))
-            .unwrap_or(want)
+            .min_by(|a, b| dist2(a, &want).total_cmp(&dist2(b, &want)));
+        // Pushed out flush, it still lines up with its neighbours like a free drop.
+        flush.map_or(want, |f| self.snap(id, f, reach))
     }
 
     /// The display touching `from`'s `edge` at the exit point, and the entry point on it.
@@ -390,8 +391,10 @@ mod tests {
         let layout = Layout { displays: vec![disp("a", "a", 0.0, 0.0, 100.0, 100.0), disp("b", "b", 500.0, 0.0, 50.0, 50.0)] };
         let b = DisplayId("b".into());
         let at = |x, y| Rect { x, y, w: 50.0, h: 50.0 };
-        // Dropped overlapping the right part of "a": pushed out to its right edge.
-        assert_eq!(layout.snap(&b, at(80.0, 20.0), 40.0), at(100.0, 20.0));
+        // Dropped overlapping the right part of "a": pushed out to its right edge and top-aligned.
+        assert_eq!(layout.snap(&b, at(80.0, 20.0), 40.0), at(100.0, 0.0));
+        // Same without the magnet (keyboard): only pushed out.
+        assert_eq!(layout.snap(&b, at(80.0, 20.0), 0.0), at(100.0, 20.0));
         // Dropped just below: pulled flush and left-aligned.
         assert_eq!(layout.snap(&b, at(10.0, 120.0), 40.0), at(0.0, 100.0));
         // Right of it, nearly top-aligned: flush and top-aligned.

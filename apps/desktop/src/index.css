@@ -234,3 +234,21 @@
     transition-duration: 1ms !important;
   }
 }
+
+/* Zone editor (spec 13): the screen grows out of the arrangement into the drawing surface
+   and shrinks back into place; the toolbar rises in after it. Skipped under reduced motion. */
+::view-transition-group(zone-display) {
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+::view-transition-old(zone-display),
+::view-transition-new(zone-display) {
+  animation-duration: 260ms;
+}
+::view-transition-new(zone-toolbar) {
+  animation: rise 380ms 140ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}

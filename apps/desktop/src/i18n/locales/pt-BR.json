@@ -175,7 +175,6 @@
     "use": "Usar {{name}} ({{owner}})",
     "zones": "Zonas",
     "zonesHint": "Desenhe retângulos em uma tela para controlar o cursor ali. Arraste num espaço vazio para criar, arraste a zona para movê-la, arraste os cantos para redimensionar e aperte Delete para remover a selecionada. Zonas não podem se sobrepor.",
-    "zoneScreen": "Tela para editar",
     "zoneKind": "Tipo de zona",
     "zoneCanvas": "Zonas em {{name}}",
     "zoneLabel": "Zona {{kind}} {{n}}. Delete a remove.",
@@ -187,7 +186,9 @@
       "block-inHint": "O cursor não pode chegar a esta tela por ela.",
       "block-out": "Bloquear saída",
       "block-outHint": "O cursor não pode sair desta tela por ela."
-    }
+    },
+    "editZones": "Editar zonas em {{name}}",
+    "done": "Concluir"
   },
   "general": {
     "startup": "Inicialização",
