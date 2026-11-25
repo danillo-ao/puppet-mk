@@ -294,10 +294,12 @@ pub fn caps_lock() -> bool {
 }
 
 pub fn set_caps_lock(on: bool) {
-    // On the Caps Lock press itself (on a puppet, spec 15): a key injected from inside the hook
-    // does not toggle it, so the real one goes through and Windows sets the state and LED.
+    // On the Caps Lock press itself (on a puppet, spec 15): neither a key injected from inside
+    // the hook nor GetKeyState there can be trusted, so the real press goes through and Windows
+    // toggles state and LED exactly as for local typing. The switcher flipped its copy for this
+    // same press, so both stay in step.
     if CAPS_PRESS.get().is_some() {
-        CAPS_PRESS.set(Some(caps_lock() != on));
+        CAPS_PRESS.set(Some(true));
         return;
     }
     if caps_lock() != on {
