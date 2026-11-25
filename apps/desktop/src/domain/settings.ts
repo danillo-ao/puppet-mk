@@ -31,6 +31,8 @@ export interface Display {
   enabled: boolean;
   /** Spec 13, drawn by the master; never overlapping. */
   zones: Zone[];
+  /** Spec 14: unplugged while its profile was locked; kept in place, never crossed into. */
+  missing: boolean;
 }
 
 /** dead: the cursor can't go in; block-in / block-out: it can't arrive / leave through it. */
@@ -50,6 +52,8 @@ export interface DisplaySettings {
 export interface Profile {
   name: string;
   layout: { displays: Display[] };
+  /** Spec 14: while active, the arrangement can't change. */
+  locked: boolean;
 }
 
 /** A client as heard on the LAN, with the address its packet came from. */

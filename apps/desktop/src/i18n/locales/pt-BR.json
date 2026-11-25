@@ -188,7 +188,18 @@
       "block-outHint": "O cursor não pode sair desta tela por ela."
     },
     "editZones": "Editar zonas em {{name}}",
-    "done": "Concluir"
+    "done": "Concluir",
+    "lockedHint": "O perfil “{{name}}” está bloqueado. O master congelou esta disposição.",
+    "lockedHintMaster": "O perfil “{{name}}” está bloqueado, então a disposição não muda. Telas novas entram desativadas e as desconectadas ficam como ausentes. Desbloqueie em Perfis para editar.",
+    "lockedTag": "Bloqueado",
+    "missingTag": "Ausente",
+    "missingHint": "Desconectada. Mantém o lugar no perfil bloqueado; o cursor a ignora.",
+    "missingCount_one": "{{count}} tela ausente",
+    "missingCount_other": "{{count}} telas ausentes",
+    "noProfiles": "Nenhum perfil ainda. Organize suas telas e salve a disposição abaixo.",
+    "lockProfile": "Bloquear perfil {{name}}",
+    "unlockProfile": "Desbloquear perfil {{name}}",
+    "overwriteLocked": "“{{name}}” está bloqueado. Desbloqueie para substituí-lo ou escolha outro nome."
   },
   "general": {
     "startup": "Inicialização",

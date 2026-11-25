@@ -47,6 +47,7 @@ export const backend = {
   saveProfile: (name: string) => invoke<Settings>("save_profile", { name }),
   activateProfile: (name: string) => invoke<Settings>("activate_profile", { name }),
   deleteProfile: (name: string) => invoke<Settings>("delete_profile", { name }),
+  setProfileLocked: (name: string, locked: boolean) => invoke<Settings>("set_profile_locked", { name, locked }),
   setGeneralSettings: (general: GeneralSettings) => invoke<Settings>("set_general_settings", { general }),
   getSystemStatus: () => invoke<SystemStatus>("get_system_status"),
   setLaunchAtLogin: (on: boolean) => invoke<SystemStatus>("set_launch_at_login", { on }),

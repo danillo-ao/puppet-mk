@@ -37,7 +37,7 @@ fn named(client: &ClientId, monitors: Vec<(String, Rect, f64)>) -> Vec<Display> 
             let n = seen.iter().filter(|s| **s == name).count();
             seen.push(name.clone());
             let id = if n == 0 { format!("{client}/{name}") } else { format!("{client}/{name}#{n}") };
-            Display { id: DisplayId(id), client: client.clone(), name, bounds, scale, enabled: true, zones: vec![] }
+            Display { id: DisplayId(id), client: client.clone(), name, bounds, scale, enabled: true, zones: vec![], missing: false }
         })
         .collect()
 }

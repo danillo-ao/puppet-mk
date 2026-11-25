@@ -62,7 +62,7 @@ of features are working correctly. These are the mandatory features.
 - If the process is running, the application must work even if the screen is blocked
 - Block the display switching while mouse is pressed.
 - After update the application, it must keep the autorizations to accessibility at macos - ensure the app signature
-- The settings of the `clients` must always syn through the connected `clients`
+- The settings of the `clients` must always sync through the connected `clients`
 
 ## 7. Modes
 

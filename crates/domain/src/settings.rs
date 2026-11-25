@@ -44,9 +44,14 @@ impl Settings {
         Ok(())
     }
 
+    /// A locked profile keeps the puppet's screens, as missing, until it is unlocked (spec 14).
     pub fn remove_puppet(&mut self, id: &ClientId) {
         self.puppets.retain(|p| &p.client.id != id);
-        self.layout.displays.retain(|d| &d.client != id);
+        if self.locked() {
+            self.layout.displays.iter_mut().filter(|d| &d.client == id).for_each(|d| d.missing = true);
+        } else {
+            self.layout.displays.retain(|d| &d.client != id);
+        }
         self.commit_layout();
     }
 
@@ -55,9 +60,15 @@ impl Settings {
     /// keep their last known displays.
     pub fn sync_displays(&mut self, local: Vec<Display>, heard: &[Peer]) {
         let me = self.client.id.clone();
-        self.layout.sync(&me, &local);
+        let locked = self.locked();
+        self.layout.sync(&me, &local, locked);
         self.client.displays = local;
         let master = self.client.mode == Mode::Master;
+        if master && !locked {
+            // Screens of puppets removed while a profile was locked.
+            let puppets = &self.puppets;
+            self.layout.displays.retain(|d| d.client == me || puppets.iter().any(|p| p.client.id == d.client));
+        }
         for peer in heard {
             let c = &peer.client;
             let managed = self.puppets.iter_mut().find(|p| p.client.id == c.id);
@@ -68,7 +79,7 @@ impl Settings {
             if let Some(p) = managed {
                 *p = peer.clone();
             }
-            self.layout.sync(&c.id, &c.displays);
+            self.layout.sync(&c.id, &c.displays, locked);
         }
         self.commit_layout();
     }
@@ -76,6 +87,7 @@ impl Settings {
     /// Drag-and-drop: both modes may arrange (spec 4). Snaps within `reach` (spec 13, see
     /// `Layout::snap`); returns the place it landed.
     pub fn move_display(&mut self, id: &DisplayId, x: f64, y: f64, reach: f64) -> Result<Rect, DomainError> {
+        self.ensure_unlocked()?;
         let want = Rect { x, y, ..self.layout.get(id).ok_or(DomainError::UnknownDisplay)?.bounds };
         let at = self.layout.snap(id, want, reach);
         self.display_mut(id)?.bounds = at;
@@ -87,6 +99,7 @@ impl Settings {
     /// puppet itself is untouched (spec 4).
     pub fn set_display_enabled(&mut self, id: &DisplayId, enabled: bool) -> Result<(), DomainError> {
         self.ensure_master()?;
+        self.ensure_unlocked()?;
         let me = self.client.id.clone();
         let d = self.display_mut(id)?;
         if d.client == me {
@@ -101,6 +114,7 @@ impl Settings {
     /// display and none may overlap.
     pub fn set_display_zones(&mut self, id: &DisplayId, zones: Vec<Zone>) -> Result<(), DomainError> {
         self.ensure_master()?;
+        self.ensure_unlocked()?;
         // Slack for the UI's float maths at the display's borders.
         let on = |r: &Rect| r.w > 0.0 && r.h > 0.0 && r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= 1.0 + 1e-9 && r.y + r.h <= 1.0 + 1e-9;
         let valid = zones.iter().enumerate().all(|(i, z)| on(&z.rect) && zones[..i].iter().all(|o| !o.rect.overlaps(&z.rect)));
@@ -113,14 +127,18 @@ impl Settings {
     }
 
     /// Save the current layout as `name` (replacing a profile of that name) and make it active.
+    /// A locked profile is never replaced.
     pub fn save_profile(&mut self, name: &str) -> Result<(), DomainError> {
         self.ensure_master()?;
         let name = name.trim();
         if name.is_empty() {
             return Err(DomainError::ProfileName);
         }
+        if self.profiles.iter().any(|p| p.name == name && p.locked) {
+            return Err(DomainError::ProfileLocked);
+        }
         self.profiles.retain(|p| p.name != name);
-        self.profiles.push(Profile { name: name.into(), layout: self.layout.clone() });
+        self.profiles.push(Profile { name: name.into(), layout: self.layout.clone(), locked: false });
         self.active_profile = Some(name.into());
         Ok(())
     }
@@ -132,6 +150,32 @@ impl Settings {
         self.layout = p.layout.clone();
         self.active_profile = Some(p.name.clone());
         Ok(())
+    }
+
+    /// Spec 14. Unlocking turns this machine's screens back on: own screens can't be turned
+    /// off by hand, so any that are off were added by the lock.
+    pub fn set_profile_locked(&mut self, name: &str, locked: bool) -> Result<(), DomainError> {
+        self.ensure_master()?;
+        let me = self.client.id.clone();
+        let active = self.active_profile.as_deref() == Some(name);
+        let p = self.profiles.iter_mut().find(|p| p.name == name).ok_or(DomainError::UnknownProfile)?;
+        p.locked = locked;
+        if !locked {
+            p.layout.displays.iter_mut().filter(|d| d.client == me).for_each(|d| d.enabled = true);
+            if active {
+                self.layout.clone_from(&p.layout);
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether the active profile is locked: the live layout is then frozen (spec 14).
+    pub fn locked(&self) -> bool {
+        self.profiles.iter().any(|p| p.locked && Some(&p.name) == self.active_profile.as_ref())
+    }
+
+    fn ensure_unlocked(&self) -> Result<(), DomainError> {
+        if self.locked() { Err(DomainError::ProfileLocked) } else { Ok(()) }
     }
 
     /// The live layout stays as it is; it just stops being saved into the deleted profile.
@@ -560,6 +604,7 @@ mod tests {
             scale: 1.0,
             enabled: true,
             zones: vec![],
+            missing: false,
         }
     }
 
@@ -640,5 +685,45 @@ mod tests {
 
         s.remove_puppet(&ClientId("p".into()));
         assert!(s.layout.get(&p1).is_none());
+    }
+
+    #[test]
+    fn locked_profile_freezes_the_arrangement() {
+        use DomainError::ProfileLocked;
+        let mut s = master_with_puppet();
+        let (m1, p1) = (DisplayId("m1".into()), DisplayId("p1".into()));
+        s.save_profile("Desk").unwrap();
+        s.set_profile_locked("Desk", true).unwrap();
+        assert!(s.locked());
+        assert_eq!(s.move_display(&p1, 500.0, 0.0, 0.0), Err(ProfileLocked));
+        assert_eq!(s.set_display_enabled(&p1, false), Err(ProfileLocked));
+        assert_eq!(s.set_display_zones(&m1, vec![]), Err(ProfileLocked));
+        assert_eq!(s.save_profile("Desk"), Err(ProfileLocked));
+        s.client.mode = Mode::Puppet;
+        assert_eq!(s.move_display(&p1, 500.0, 0.0, 0.0), Err(ProfileLocked), "puppets can't move either");
+        s.client.mode = Mode::Master;
+
+        // A new own screen arrives off and the old one stays as missing, in the profile too.
+        s.sync_displays(vec![display("m2", "m", 0.0)], &[]);
+        let d = |s: &Settings, id: &str| s.profiles[0].layout.get(&DisplayId(id.into())).cloned().unwrap();
+        assert!(d(&s, "m1").missing && !d(&s, "m2").enabled);
+        // A removed puppet stays as missing.
+        s.remove_puppet(&ClientId("p".into()));
+        assert!(d(&s, "p1").missing);
+
+        // Unlock: own screens back on; the next refresh drops what is gone.
+        s.set_profile_locked("Desk", false).unwrap();
+        assert!(s.layout.get(&DisplayId("m2".into())).unwrap().enabled);
+        s.sync_displays(vec![display("m2", "m", 0.0)], &[]);
+        let ids: Vec<_> = s.layout.displays.iter().map(|d| d.id.0.as_str()).collect();
+        assert_eq!(ids, ["m2"]);
+
+        // Switching away and deleting a locked profile stay allowed.
+        s.save_profile("Sofa").unwrap();
+        s.set_profile_locked("Desk", true).unwrap();
+        s.activate_profile("Desk").unwrap();
+        s.activate_profile("Sofa").unwrap();
+        assert!(!s.locked());
+        s.delete_profile("Desk").unwrap();
     }
 }

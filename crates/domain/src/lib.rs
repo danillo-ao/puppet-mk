@@ -40,6 +40,8 @@ pub enum DomainError {
     ProfileName,
     #[error("that profile does not exist")]
     UnknownProfile,
+    #[error("the profile is locked: unlock it to change the arrangement")]
+    ProfileLocked,
     #[error("{0} is not a valid shortcut: it needs at least one modifier and one key")]
     Shortcut(String),
     #[error("{0} is already used by another shortcut")]

@@ -263,7 +263,7 @@ impl Switcher {
     /// Cycle me → each connected puppet (in layout order) → me, landing mid-display.
     fn next_client(&mut self, env: &dyn Env, out: &mut Vec<Action>) {
         let mut order = vec![self.cfg.me.clone()];
-        for d in self.cfg.layout.displays.iter().filter(|d| d.enabled) {
+        for d in self.cfg.layout.displays.iter().filter(|d| d.enabled && !d.missing) {
             if self.connected.contains(&d.client) && !order.contains(&d.client) {
                 order.push(d.client.clone());
             }
@@ -274,7 +274,7 @@ impl Switcher {
         if next == self.cfg.me {
             return self.go_home_centered(out);
         }
-        let Some(target) = self.cfg.layout.displays.iter().find(|d| d.enabled && d.client == next).cloned() else { return };
+        let Some(target) = self.cfg.layout.displays.iter().find(|d| d.enabled && !d.missing && d.client == next).cloned() else { return };
         let b = target.bounds;
         if self.remote.is_none() {
             if let Some(p) = self.last_local {
@@ -551,6 +551,7 @@ mod tests {
             scale: 1.0,
             enabled: true,
             zones: vec![],
+            missing: false,
         }
     }
 

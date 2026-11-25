@@ -191,6 +191,11 @@ fn activate_profile(name: String) -> CmdResult<Settings> {
 }
 
 #[tauri::command]
+fn set_profile_locked(name: String, locked: bool) -> CmdResult<Settings> {
+    edit(|s| s.set_profile_locked(&name, locked))
+}
+
+#[tauri::command]
 fn delete_profile(name: String) -> CmdResult<Settings> {
     edit(|s| s.delete_profile(&name))
 }
@@ -301,6 +306,7 @@ pub fn run() {
             save_profile,
             activate_profile,
             delete_profile,
+            set_profile_locked,
             set_general_settings,
             get_system_status,
             set_launch_at_login,

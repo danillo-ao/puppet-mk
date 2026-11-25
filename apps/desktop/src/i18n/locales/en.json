@@ -188,7 +188,18 @@
       "block-outHint": "The cursor can't leave this screen through it."
     },
     "editZones": "Edit zones on {{name}}",
-    "done": "Done"
+    "done": "Done",
+    "lockedHint": "Profile “{{name}}” is locked. The master has frozen this arrangement.",
+    "lockedHintMaster": "Profile “{{name}}” is locked, so the arrangement can't change. New screens come in turned off and unplugged ones stay as missing. Unlock it in Profiles to edit.",
+    "lockedTag": "Locked",
+    "missingTag": "Missing",
+    "missingHint": "Not connected. It keeps its place in the locked profile; the cursor skips it.",
+    "missingCount_one": "{{count}} screen missing",
+    "missingCount_other": "{{count}} screens missing",
+    "noProfiles": "No profiles yet. Arrange your screens, then save the layout below.",
+    "lockProfile": "Lock profile {{name}}",
+    "unlockProfile": "Unlock profile {{name}}",
+    "overwriteLocked": "“{{name}}” is locked. Unlock it to replace it, or pick another name."
   },
   "general": {
     "startup": "Startup",

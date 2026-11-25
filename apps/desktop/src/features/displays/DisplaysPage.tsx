@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Check, PencilRuler, RotateCw, Trash2 } from "lucide-react";
+import { Check, Lock, LockOpen, PencilRuler, RotateCw, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import type { SectionProps } from "@/app/App";
 import { EmptyState, Page, Panel } from "@/components/layout/PageHeader";
@@ -56,13 +56,20 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
   const remote = displays.filter((d) => d.client !== settings.client.id);
   const setOption = (patch: Partial<DisplaySettings>) => run(backend.setDisplaySettings({ ...settings.display_settings, ...patch }));
   const edited = master ? displays.find((d) => d.id === editing) : undefined;
+  // Spec 14: the active profile is locked, so nothing may change the arrangement.
+  const locked = settings.profiles.some((p) => p.locked && p.name === settings.active_profile);
 
   return (
     <Page title={t("pages.displays.title")} lead={t("pages.displays.lead")}>
       <Panel
         title={edited ? t("displays.zoneCanvas", { name: edited.name }) : t("displays.canvas")}
         hint={
-          edited ? (
+          locked ? (
+            <span className="flex items-start gap-1.5">
+              <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-role" />
+              {t(master ? "displays.lockedHintMaster" : "displays.lockedHint", { name: settings.active_profile })}
+            </span>
+          ) : edited ? (
             t("displays.zonesHint")
           ) : (
             <>
@@ -122,7 +129,7 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
               display={edited}
               owner={owner(edited)}
               local={edited.client === settings.client.id}
-              disabled={pending}
+              disabled={pending || locked}
               onChange={(zones) => run(backend.setDisplayZones(edited.id, zones))}
               onClose={closeZones}
             />
@@ -136,6 +143,7 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
               localClient={settings.client.id}
               owner={owner}
               disabled={pending}
+              locked={locked}
               onMove={(id, x, y, reach) => run(backend.moveDisplay(id, x, y, reach))}
               onToggle={master ? (d) => run(backend.setDisplayEnabled(d.id, !d.enabled)) : undefined}
               onEditZones={master ? openZones : undefined}
@@ -203,7 +211,8 @@ function Arrangement({
   displays,
   localClient,
   owner,
-  disabled,
+  disabled: busy,
+  locked,
   onMove,
   onToggle,
   onEditZones,
@@ -213,6 +222,8 @@ function Arrangement({
   localClient: string;
   owner: (d: Display) => string;
   disabled: boolean;
+  /** Spec 14: the controls stay visible but do nothing. */
+  locked: boolean;
   onMove: (id: string, x: number, y: number, reach: number) => Promise<unknown>;
   /** Master: turns a puppet's screen on/off from the screen itself. */
   onToggle?: (d: Display) => void;
@@ -223,6 +234,7 @@ function Arrangement({
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
+  const disabled = busy || locked;
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -329,9 +341,18 @@ function Arrangement({
       ref={ref}
       role="group"
       aria-label={t("displays.canvas")}
-      className="relative overflow-hidden rounded-lg bg-muted/40 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[14px_14px]"
+      className={cn(
+        "relative overflow-hidden rounded-lg bg-muted/40 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[14px_14px]",
+        locked && "ring-1 ring-role/25 ring-inset",
+      )}
       style={{ height: CANVAS_H }}
     >
+      {locked && (
+        <span className="absolute top-2 left-2 z-20 flex items-center gap-1 rounded-full border border-role/30 bg-background/90 px-2 py-0.5 font-mono text-[10px] tracking-[0.08em] text-role uppercase shadow-sm">
+          <Lock aria-hidden className="size-3" />
+          {t("displays.lockedTag")}
+        </span>
+      )}
       {width > 0 &&
         displays.map((d) => {
           const at = preview?.id === d.id ? preview : d.bounds;
@@ -356,7 +377,8 @@ function Arrangement({
             >
               <button
                 type="button"
-                disabled={disabled && !dragging}
+                disabled={busy && !dragging}
+                aria-disabled={locked || undefined}
                 onPointerDown={(e) => down(e, d)}
                 onPointerMove={move}
                 onPointerUp={up}
@@ -374,29 +396,41 @@ function Arrangement({
                   owner: owner(d),
                 })}
                 className={cn(
-                  "absolute inset-0 flex cursor-grab touch-none flex-col items-start justify-end overflow-hidden rounded-md border-2 p-2 text-left shadow-[0_2px_8px_-2px_rgb(0_0_0/0.18)] outline-none select-none active:cursor-grabbing focus-visible:ring-3 focus-visible:ring-role/30",
+                  "absolute inset-0 flex touch-none flex-col items-start justify-end overflow-hidden rounded-md border-2 p-2 text-left shadow-[0_2px_8px_-2px_rgb(0_0_0/0.18)] outline-none select-none active:cursor-grabbing focus-visible:ring-3 focus-visible:ring-role/30",
                   dragging
                     ? "scale-[1.02] shadow-[0_12px_28px_-8px_rgb(0_0_0/0.35)]"
                     : "transition-[scale,box-shadow,opacity] duration-300 ease-(--ease-out) hover:shadow-[0_6px_16px_-6px_rgb(0_0_0/0.3)]",
+                  locked ? "cursor-not-allowed" : "cursor-grab",
                   local ? "border-role bg-[color-mix(in_srgb,var(--card),var(--role)_10%)]" : "border-input bg-card",
                   // Off: still on the canvas, hatched and faded, so it can be turned back on.
                   !d.enabled &&
                     "border-dashed bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_srgb,var(--border)_70%,transparent)_6px_7px)] text-muted-foreground opacity-60 shadow-none",
+                  d.missing && "border-dashed border-warn bg-warn/8 text-muted-foreground shadow-none",
                 )}
               >
                 <ZoneMarks zones={d.zones} />
                 {/* Menu-bar strip: role colour on this machine's screens. */}
                 <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1.5", local ? "bg-role/70" : "bg-input/70")} />
-                {!d.enabled && (
-                  <span className="mb-auto rounded-full border bg-background px-1.5 font-mono text-[10px] tracking-[0.08em] uppercase">
-                    {t("displays.ignoredTag")}
+                {d.missing ? (
+                  <span
+                    title={t("displays.missingHint")}
+                    className="mb-auto flex items-center gap-1 rounded-full border border-warn/40 bg-background px-1.5 font-mono text-[10px] tracking-[0.08em] text-warn uppercase"
+                  >
+                    <TriangleAlert aria-hidden className="size-3" />
+                    {t("displays.missingTag")}
                   </span>
+                ) : (
+                  !d.enabled && (
+                    <span className="mb-auto rounded-full border bg-background px-1.5 font-mono text-[10px] tracking-[0.08em] uppercase">
+                      {t("displays.ignoredTag")}
+                    </span>
+                  )
                 )}
                 <span className="w-full truncate text-xs font-semibold">{d.name}</span>
                 <span className="w-full truncate text-[11px] text-muted-foreground">{owner(d)}</span>
                 <span className="w-full truncate font-mono text-[11px] text-muted-foreground tabular-nums">{native}</span>
               </button>
-              {!dragging && (onEditZones || (onToggle && !local)) && (
+              {!dragging && !d.missing && (onEditZones || (onToggle && !local)) && (
                 <div className="absolute top-2.5 right-2 z-10 flex items-center gap-1">
                   {onEditZones && (
                     <button
@@ -404,7 +438,7 @@ function Arrangement({
                       disabled={disabled}
                       onClick={() => onEditZones(d.id)}
                       aria-label={t("displays.editZones", { name: d.name })}
-                      title={t("displays.editZones", { name: d.name })}
+                      title={locked ? t("displays.lockedTag") : t("displays.editZones", { name: d.name })}
                       className="grid size-6 place-items-center rounded-md text-muted-foreground opacity-70 transition-[opacity,background-color,color] duration-150 ease-(--ease-out) outline-none group-hover:opacity-100 hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-role/30 active:scale-95 [&_svg]:size-3.5"
                     >
                       <PencilRuler />
@@ -421,7 +455,7 @@ function Arrangement({
                         name: d.name,
                         owner: owner(d),
                       })}
-                      title={t(d.enabled ? "displays.useOn" : "displays.useOff")}
+                      title={t(locked ? "displays.lockedTag" : d.enabled ? "displays.useOn" : "displays.useOff")}
                       className={cn(checkbox, "origin-right scale-[0.8]")}
                     />
                   )}
@@ -703,7 +737,7 @@ function ZoneEditor({
 
 /** A profile's arrangement in miniature: this machine's screens in the role colour. */
 function Thumb({ displays, local }: { displays: Display[]; local: string }) {
-  if (displays.length === 0) return <span aria-hidden className="h-9 w-14 shrink-0 rounded-md border border-dashed" />;
+  if (displays.length === 0) return <span aria-hidden className="h-14 w-24 rounded-md border border-dashed" />;
   const xs = displays.flatMap((d) => [d.bounds.x, d.bounds.x + d.bounds.w]);
   const ys = displays.flatMap((d) => [d.bounds.y, d.bounds.y + d.bounds.h]);
   const [x, y] = [Math.min(...xs), Math.min(...ys)];
@@ -711,7 +745,7 @@ function Thumb({ displays, local }: { displays: Display[]; local: string }) {
   // Adjacent screens share an edge; a small inset keeps them apart.
   const gap = Math.max(w, h) * 0.015;
   return (
-    <svg aria-hidden viewBox={`${x} ${y} ${w} ${h}`} className="h-9 w-14 shrink-0 overflow-visible">
+    <svg aria-hidden viewBox={`${x} ${y} ${w} ${h}`} className="h-14 w-full max-w-40 overflow-visible">
       {displays.map((d) => (
         <rect
           key={d.id}
@@ -722,10 +756,10 @@ function Thumb({ displays, local }: { displays: Display[]; local: string }) {
           rx={gap * 2}
           vectorEffect="non-scaling-stroke"
           strokeWidth={1.25}
-          strokeDasharray={d.enabled ? undefined : "2 2"}
+          strokeDasharray={d.enabled && !d.missing ? undefined : "2 2"}
           className={cn(
-            d.client === local ? "fill-role/25 stroke-role" : "fill-card stroke-muted-foreground/70",
-            !d.enabled && "opacity-50",
+            d.missing ? "fill-warn/10 stroke-warn" : d.client === local ? "fill-role/25 stroke-role" : "fill-card stroke-muted-foreground/70",
+            !d.enabled && !d.missing && "opacity-50",
           )}
         />
       ))}
@@ -733,6 +767,7 @@ function Thumb({ displays, local }: { displays: Display[]; local: string }) {
   );
 }
 
+/** Spec 4 + 14: saved arrangements as cards; each can be used, locked or deleted. */
 function Profiles({
   settings,
   owner,
@@ -750,74 +785,114 @@ function Profiles({
     e.preventDefault();
     if (name.trim()) run(backend.saveProfile(name.trim())).then(() => setName(""));
   };
-  const exists = settings.profiles.some((p) => p.name === name.trim());
+  const target = settings.profiles.find((p) => p.name === name.trim());
 
   return (
     <Panel title={t("displays.profiles")} hint={t("displays.profilesHint")}>
-      {settings.profiles.length > 0 && (
-        <ul className="divide-y">
+      {settings.profiles.length === 0 ? (
+        <EmptyState>{t("displays.noProfiles")}</EmptyState>
+      ) : (
+        <ul className="grid gap-3 p-3 sm:grid-cols-2">
           {settings.profiles.map((p) => {
             const active = p.name === settings.active_profile;
+            const missing = p.layout.displays.filter((d) => d.missing).length;
             return (
               <li
                 key={p.name}
                 className={cn(
-                  "relative flex items-center gap-3 px-4 py-2.5 transition-colors duration-200",
-                  active ? "bg-role/6" : "hover:bg-muted/30",
+                  "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card transition-[border-color,box-shadow] duration-200 ease-(--ease-out)",
+                  active ? "border-role/60 shadow-[0_0_0_3px_color-mix(in_srgb,var(--role)_14%,transparent)]" : "hover:border-input",
                 )}
               >
-                {active && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-role" />}
-                <Thumb displays={p.layout.displays} local={settings.client.id} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{p.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    <span className="font-mono">
-                      {t("displays.profileCount", {
-                        count: p.layout.displays.length,
-                      })}
+                <div className="relative grid h-24 place-items-center bg-muted/40 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[12px_12px] px-6 pt-6">
+                  <Thumb displays={p.layout.displays} local={settings.client.id} />
+                  <div className="absolute top-2 left-2 flex gap-1">
+                    {active && (
+                      <span className="rounded-full bg-role px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.08em] text-role-foreground uppercase">
+                        {t("displays.active")}
+                      </span>
+                    )}
+                    {p.locked && (
+                      <span className="flex items-center gap-1 rounded-full border border-role/30 bg-background/90 px-2 py-0.5 font-mono text-[10px] tracking-[0.08em] text-role uppercase">
+                        <Lock aria-hidden className="size-3" />
+                        {t("displays.lockedTag")}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 border-t px-3 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{p.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      <span className="font-mono">{t("displays.profileCount", { count: p.layout.displays.length })}</span>
+                      {" · "}
+                      {[...new Set(p.layout.displays.map(owner))].join(", ")}
                     </span>
-                    {" · "}
-                    {[...new Set(p.layout.displays.map(owner))].join(", ")}
+                    {missing > 0 && (
+                      <span className="mt-0.5 flex items-center gap-1 text-xs text-warn">
+                        <TriangleAlert aria-hidden className="size-3" />
+                        {t("displays.missingCount", { count: missing })}
+                      </span>
+                    )}
                   </span>
-                </span>
-                {active ? (
-                  <span className="rounded-full bg-role/12 px-2 py-0.5 text-xs font-semibold text-role">{t("displays.active")}</span>
-                ) : (
-                  <Button size="sm" variant="outline" disabled={disabled} onClick={() => run(backend.activateProfile(p.name))}>
-                    {t("displays.activate")}
+                  {!active && (
+                    <Button size="sm" variant="outline" disabled={disabled} onClick={() => run(backend.activateProfile(p.name))}>
+                      {t("displays.activate")}
+                    </Button>
+                  )}
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-pressed={p.locked}
+                    aria-label={t(p.locked ? "displays.unlockProfile" : "displays.lockProfile", { name: p.name })}
+                    title={t(p.locked ? "displays.unlockProfile" : "displays.lockProfile", { name: p.name })}
+                    disabled={disabled}
+                    onClick={() => run(backend.setProfileLocked(p.name, !p.locked))}
+                    className={cn(p.locked && "bg-role/10 text-role hover:bg-role/15 hover:text-role")}
+                  >
+                    {p.locked ? <Lock /> : <LockOpen />}
                   </Button>
-                )}
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  className="hover:bg-destructive/10 hover:text-destructive"
-                  aria-label={t("displays.deleteProfile", { name: p.name })}
-                  title={t("displays.deleteProfile", { name: p.name })}
-                  disabled={disabled}
-                  onClick={() => run(backend.deleteProfile(p.name))}
-                >
-                  <Trash2 />
-                </Button>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="hover:bg-destructive/10 hover:text-destructive"
+                    aria-label={t("displays.deleteProfile", { name: p.name })}
+                    title={t("displays.deleteProfile", { name: p.name })}
+                    disabled={disabled}
+                    onClick={() => run(backend.deleteProfile(p.name))}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
               </li>
             );
           })}
         </ul>
       )}
-      <form onSubmit={save} className="flex gap-2 bg-muted/25 px-4 py-3">
-        <label htmlFor="profile-name" className="sr-only">
-          {t("displays.profileName")}
-        </label>
-        <input
-          id="profile-name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t("displays.profileName")}
-          autoComplete="off"
-          className={`${field} min-w-0 flex-1`}
-        />
-        <Button type="submit" className="h-8" disabled={disabled || !name.trim()}>
-          {exists ? t("displays.overwrite") : t("displays.saveProfile")}
-        </Button>
+      <form onSubmit={save} className="grid gap-1.5 bg-muted/25 px-4 py-3">
+        <div className="flex gap-2">
+          <label htmlFor="profile-name" className="sr-only">
+            {t("displays.profileName")}
+          </label>
+          <input
+            id="profile-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t("displays.profileName")}
+            autoComplete="off"
+            aria-describedby={target?.locked ? "profile-name-locked" : undefined}
+            className={`${field} min-w-0 flex-1`}
+          />
+          <Button type="submit" className="h-8" disabled={disabled || !name.trim() || target?.locked}>
+            {target ? t("displays.overwrite") : t("displays.saveProfile")}
+          </Button>
+        </div>
+        {target?.locked && (
+          <p id="profile-name-locked" className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Lock aria-hidden className="size-3" />
+            {t("displays.overwriteLocked", { name: target.name })}
+          </p>
+        )}
       </form>
     </Panel>
   );

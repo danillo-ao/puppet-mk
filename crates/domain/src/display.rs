@@ -73,6 +73,9 @@ pub struct Display {
     /// Drawn by the master (spec 13); none overlap.
     #[serde(default)]
     pub zones: Vec<Zone>,
+    /// Unplugged while its profile was locked (spec 14): kept in place, never crossed into.
+    #[serde(default)]
+    pub missing: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,6 +161,9 @@ pub struct Layout {
 pub struct Profile {
     pub name: String,
     pub layout: Layout,
+    /// Spec 14: while active, nothing may change the arrangement.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 impl Layout {
@@ -168,9 +174,14 @@ impl Layout {
     /// Bring `client`'s displays up to date with what it reports now: known ones keep their
     /// place and on/off state but take the new size (resolution change), gone ones leave,
     /// new ones are placed keeping the client's own arrangement (ShareMouse "autopos").
-    // shortcut: an unplugged monitor loses its place; keep it as "offline" if users miss it.
-    pub fn sync(&mut self, client: &ClientId, reported: &[Display]) {
-        self.displays.retain(|d| &d.client != client || reported.iter().any(|r| r.id == d.id));
+    /// `locked` (spec 14): gone ones stay as missing and new ones arrive turned off.
+    pub fn sync(&mut self, client: &ClientId, reported: &[Display], locked: bool) {
+        let reported_ids = |d: &Display| reported.iter().any(|r| r.id == d.id);
+        if locked {
+            self.displays.iter_mut().filter(|d| &d.client == client).for_each(|d| d.missing = !reported_ids(d));
+        } else {
+            self.displays.retain(|d| &d.client != client || reported_ids(d));
+        }
         // Where the client's OS origin sits on the canvas: from a display already placed,
         // else to the right of everything, top-aligned.
         let offset = reported
@@ -187,6 +198,7 @@ impl Layout {
             match self.displays.iter_mut().find(|d| d.id == r.id) {
                 Some(d) => {
                     d.name.clone_from(&r.name);
+                    // Locked too: the place stays, the size follows the screen so the cursor maps right.
                     (d.bounds.w, d.bounds.h, d.scale) = (r.bounds.w, r.bounds.h, r.scale);
                 }
                 None => {
@@ -195,7 +207,7 @@ impl Layout {
                     if self.displays.iter().any(|d| d.bounds.overlaps(&bounds)) {
                         bounds = self.snap(&r.id, bounds, 0.0);
                     }
-                    self.displays.push(Display { client: client.clone(), bounds, enabled: true, ..r.clone() });
+                    self.displays.push(Display { client: client.clone(), bounds, enabled: !locked, missing: false, ..r.clone() });
                 }
             }
         }
@@ -252,7 +264,7 @@ impl Layout {
         let span = |r: &Rect| if horizontal { (r.y, r.bottom()) } else { (r.x, r.right()) };
         let along = if horizontal { exit.y } else { exit.x };
         let (s0, s1) = span(&src);
-        let candidates = || self.displays.iter().filter(|d| d.enabled && &d.id != from);
+        let candidates = || self.displays.iter().filter(|d| d.enabled && !d.missing && &d.id != from);
 
         let touching = candidates().filter(|d| {
             let b = d.bounds;
@@ -347,6 +359,7 @@ mod tests {
             scale: 1.0,
             enabled: true,
             zones: vec![],
+            missing: false,
         }
     }
     const PLAIN: DisplaySettings = DisplaySettings { wrap_around: false, equalize: false };
@@ -439,21 +452,40 @@ mod tests {
     fn sync_keeps_places_updates_sizes_and_places_newcomers() {
         let mut layout = Layout::default();
         let (a, b) = (ClientId("a".into()), ClientId("b".into()));
-        layout.sync(&a, &[disp("a1", "a", 0.0, 0.0, 1440.0, 900.0)]);
+        layout.sync(&a, &[disp("a1", "a", 0.0, 0.0, 1440.0, 900.0)], false);
         // b's OS puts its second screen left of its main one; the pair lands right of a1.
-        layout.sync(&b, &[disp("b1", "b", 0.0, 0.0, 1920.0, 1080.0), disp("b2", "b", -1280.0, 0.0, 1280.0, 1024.0)]);
+        layout.sync(&b, &[disp("b1", "b", 0.0, 0.0, 1920.0, 1080.0), disp("b2", "b", -1280.0, 0.0, 1280.0, 1024.0)], false);
         let x = |id: &str| layout.get(&DisplayId(id.into())).unwrap().bounds.x;
         assert_eq!((x("b2"), x("b1")), (1440.0, 2720.0));
 
         layout.displays[0].enabled = false;
         // a1 changed resolution and a2 was plugged in to its right; b is untouched.
-        layout.sync(&a, &[disp("a1", "a", 0.0, 0.0, 1680.0, 1050.0), disp("a2", "a", 1680.0, 0.0, 800.0, 600.0)]);
+        layout.sync(&a, &[disp("a1", "a", 0.0, 0.0, 1680.0, 1050.0), disp("a2", "a", 1680.0, 0.0, 800.0, 600.0)], false);
         let a1 = layout.get(&DisplayId("a1".into())).unwrap();
         assert_eq!((a1.bounds.w, a1.enabled), (1680.0, false));
         assert!(layout.get(&DisplayId("a2".into())).is_some_and(|d| !d.bounds.overlaps(&a1.bounds)));
 
-        layout.sync(&b, &[disp("b1", "b", 0.0, 0.0, 1920.0, 1080.0)]);
+        layout.sync(&b, &[disp("b1", "b", 0.0, 0.0, 1920.0, 1080.0)], false);
         assert!(layout.get(&DisplayId("b2".into())).is_none());
+    }
+
+    #[test]
+    fn locked_sync_keeps_the_gone_and_turns_off_the_new() {
+        let b = ClientId("b".into());
+        let mut layout = Layout { displays: vec![disp("a1", "a", 0.0, 0.0, 100.0, 100.0), disp("b1", "b", 100.0, 0.0, 100.0, 100.0)] };
+        // b1 unplugged, b2 plugged in: b1 stays (missing, not crossable), b2 comes in off.
+        layout.sync(&b, &[disp("b2", "b", 0.0, 0.0, 50.0, 50.0)], true);
+        let get = |l: &Layout, id: &str| l.get(&DisplayId(id.into())).cloned().unwrap();
+        assert!(get(&layout, "b1").missing);
+        assert!(!get(&layout, "b2").enabled);
+        assert!(layout.cross(&DisplayId("a1".into()), Edge::Right, Point { x: 99.0, y: 50.0 }, PLAIN).is_none());
+        // b1 back with a new resolution: same place, new size, no longer missing.
+        layout.sync(&b, &[disp("b1", "b", 0.0, 0.0, 200.0, 120.0), disp("b2", "b", 0.0, 0.0, 50.0, 50.0)], true);
+        let b1 = get(&layout, "b1");
+        assert_eq!((b1.bounds, b1.missing), (Rect { x: 100.0, y: 0.0, w: 200.0, h: 120.0 }, false));
+        // Unlocked: gone ones leave as usual.
+        layout.sync(&b, &[disp("b2", "b", 0.0, 0.0, 50.0, 50.0)], false);
+        assert!(layout.get(&DisplayId("b1".into())).is_none());
     }
 
     #[test]
