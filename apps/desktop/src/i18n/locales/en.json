@@ -146,7 +146,7 @@
     "linux": "Linux"
   },
   "displays": {
-    "arrangeHint": "Drag a screen to where it sits on your desk; near another screen it snaps flush and lines up, pulled further it stays where you drop it. Arrow keys nudge the focused screen.",
+    "arrangeHint": "The master arranges the screens and sets how the cursor switches; this machine mirrors it.",
     "activeProfile": "Editing profile “{{name}}”. Changes are saved into it.",
     "reading": "Reading screens…",
     "canvas": "Screen arrangement",

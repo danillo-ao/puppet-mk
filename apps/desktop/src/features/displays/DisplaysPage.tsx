@@ -14,8 +14,8 @@ import { cn } from "@/lib/utils";
 const options = ["wrap_around", "equalize"] as const;
 
 /**
- * Spec 4: both modes arrange the shared layout and set the switching options; the master
- * also turns puppet displays on/off and keeps profiles of the arrangement.
+ * Spec 4: the master arranges the shared layout, sets the switching options, turns puppet
+ * displays on/off and keeps profiles of the arrangement. Spec 15: a puppet only mirrors it.
  */
 export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
   const { t } = useTranslation();
@@ -144,7 +144,7 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
               owner={owner}
               disabled={pending}
               locked={locked}
-              onMove={(id, x, y, reach) => run(backend.moveDisplay(id, x, y, reach))}
+              onMove={master ? (id, x, y, reach) => run(backend.moveDisplay(id, x, y, reach)) : undefined}
               onToggle={master ? (d) => run(backend.setDisplayEnabled(d.id, !d.enabled)) : undefined}
               onEditZones={master ? openZones : undefined}
               morph={morph}
@@ -156,7 +156,7 @@ export function DisplaysPage({ settings, onSettingsChange }: SectionProps) {
         )}
       </Panel>
 
-      <fieldset disabled={pending} className="grid min-w-0 gap-6">
+      <fieldset disabled={pending || !master} className="grid min-w-0 gap-6">
         <Panel title={t("displays.switching")}>
           {options.map((key) => (
             <SettingRow key={key} htmlFor={`ds-${key}`} label={t(`displays.${key}`)} hint={t(`displays.${key}Hint`)}>
@@ -224,7 +224,8 @@ function Arrangement({
   disabled: boolean;
   /** Spec 14: the controls stay visible but do nothing. */
   locked: boolean;
-  onMove: (id: string, x: number, y: number, reach: number) => Promise<unknown>;
+  /** Master only: a puppet's canvas just mirrors the master's arrangement (spec 15). */
+  onMove?: (id: string, x: number, y: number, reach: number) => Promise<unknown>;
   /** Master: turns a puppet's screen on/off from the screen itself. */
   onToggle?: (d: Display) => void;
   /** Master: opens the zone editor of a screen (spec 13). */
@@ -234,7 +235,7 @@ function Arrangement({
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
-  const disabled = busy || locked;
+  const disabled = busy || locked || !onMove;
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -271,7 +272,7 @@ function Arrangement({
   const fit = drag.current?.fit ?? live;
 
   const commit = (id: string, x: number, y: number, reach: number) =>
-    onMove(id, Math.round(x), Math.round(y), reach).finally(() => setPreview(null));
+    onMove?.(id, Math.round(x), Math.round(y), reach).finally(() => setPreview(null));
 
   // One snap request in flight; the latest position waits for it.
   const snap = (g: Drag) => {
@@ -378,7 +379,7 @@ function Arrangement({
               <button
                 type="button"
                 disabled={busy && !dragging}
-                aria-disabled={locked || undefined}
+                aria-disabled={locked || !onMove || undefined}
                 onPointerDown={(e) => down(e, d)}
                 onPointerMove={move}
                 onPointerUp={up}
@@ -396,11 +397,11 @@ function Arrangement({
                   owner: owner(d),
                 })}
                 className={cn(
-                  "absolute inset-0 flex touch-none flex-col items-start justify-end overflow-hidden rounded-md border-2 p-2 text-left shadow-[0_2px_8px_-2px_rgb(0_0_0/0.18)] outline-none select-none active:cursor-grabbing focus-visible:ring-3 focus-visible:ring-role/30",
+                  "absolute inset-0 flex touch-none flex-col items-start justify-end overflow-hidden rounded-md border-2 p-2 text-left shadow-[0_2px_8px_-2px_rgb(0_0_0/0.18)] outline-none select-none focus-visible:ring-3 focus-visible:ring-role/30",
                   dragging
                     ? "scale-[1.02] shadow-[0_12px_28px_-8px_rgb(0_0_0/0.35)]"
                     : "transition-[scale,box-shadow,opacity] duration-300 ease-(--ease-out) hover:shadow-[0_6px_16px_-6px_rgb(0_0_0/0.3)]",
-                  locked ? "cursor-not-allowed" : "cursor-grab",
+                  locked ? "cursor-not-allowed" : onMove ? "cursor-grab active:cursor-grabbing" : "cursor-default",
                   local ? "border-role bg-[color-mix(in_srgb,var(--card),var(--role)_10%)]" : "border-input bg-card",
                   // Off: still on the canvas, hatched and faded, so it can be turned back on.
                   !d.enabled &&

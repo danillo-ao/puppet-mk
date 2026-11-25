@@ -84,9 +84,10 @@ impl Settings {
         self.commit_layout();
     }
 
-    /// Drag-and-drop: both modes may arrange (spec 4). Snaps within `reach` (spec 13, see
-    /// `Layout::snap`); returns the place it landed.
+    /// Drag-and-drop, master only: a puppet mirrors the master's arrangement (spec 15). Snaps
+    /// within `reach` (spec 13, see `Layout::snap`); returns the place it landed.
     pub fn move_display(&mut self, id: &DisplayId, x: f64, y: f64, reach: f64) -> Result<Rect, DomainError> {
+        self.ensure_master()?;
         self.ensure_unlocked()?;
         let want = Rect { x, y, ..self.layout.get(id).ok_or(DomainError::UnknownDisplay)?.bounds };
         let at = self.layout.snap(id, want, reach);
@@ -700,7 +701,7 @@ mod tests {
         assert_eq!(s.set_display_zones(&m1, vec![]), Err(ProfileLocked));
         assert_eq!(s.save_profile("Desk"), Err(ProfileLocked));
         s.client.mode = Mode::Puppet;
-        assert_eq!(s.move_display(&p1, 500.0, 0.0, 0.0), Err(ProfileLocked), "puppets can't move either");
+        assert_eq!(s.move_display(&p1, 500.0, 0.0, 0.0), Err(DomainError::NotMaster), "puppets can't move either");
         s.client.mode = Mode::Master;
 
         // A new own screen arrives off and the old one stays as missing, in the profile too.

@@ -185,7 +185,12 @@ impl Switcher {
                 }
                 let Some(r) = &self.remote else { return (false, out) };
                 let msg = match e {
-                    InputEvent::Key { usage: CAPS_LOCK, pressed: true } => Msg::CapsLock(self.caps),
+                    InputEvent::Key { usage: CAPS_LOCK, pressed: true } => {
+                        // The keyboard is on the master: set it there too, so its LED follows (spec 15).
+                        out.push(Action::Send(r.client.clone(), Msg::CapsLock(self.caps)));
+                        out.push(Action::SetCapsLock(self.caps));
+                        return (true, out);
+                    }
                     InputEvent::Key { usage: CAPS_LOCK, .. } => return (true, out),
                     e => Msg::Input(e),
                 };
@@ -596,7 +601,11 @@ mod tests {
 
         // Typing goes to the puppet; Caps Lock travels as its state.
         assert_eq!(key(&mut s, 0x04, true).1, vec![Action::Send(p.clone(), Msg::Input(InputEvent::Key { usage: 0x04, pressed: true }))]);
-        assert_eq!(key(&mut s, CAPS_LOCK, true).1, vec![Action::Send(p.clone(), Msg::CapsLock(false))]);
+        assert_eq!(
+            key(&mut s, CAPS_LOCK, true).1,
+            vec![Action::Send(p.clone(), Msg::CapsLock(false)), Action::SetCapsLock(false)],
+            "the master's keyboard LED follows at once"
+        );
 
         // Back over the left border: home at the point it left, Caps Lock state carried over.
         let (_, out) = motion(&mut s, 0.0, 0.0, -50.0, 0.0);

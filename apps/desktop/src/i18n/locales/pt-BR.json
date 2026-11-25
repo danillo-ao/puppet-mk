@@ -146,7 +146,7 @@
     "linux": "Linux"
   },
   "displays": {
-    "arrangeHint": "Arraste uma tela para onde ela fica na sua mesa; perto de outra tela ela encaixa rente e se alinha, puxada mais longe fica onde você soltar. As setas movem a tela em foco.",
+    "arrangeHint": "O master organiza as telas e define como o cursor troca de tela; esta máquina espelha essa configuração.",
     "activeProfile": "Editando o perfil “{{name}}”. As mudanças são salvas nele.",
     "reading": "Lendo as telas…",
     "canvas": "Disposição das telas",

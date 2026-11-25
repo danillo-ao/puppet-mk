@@ -4,7 +4,10 @@
 use std::{
     cell::RefCell,
     ffi::c_void,
-    sync::atomic::{AtomicBool, AtomicPtr, Ordering},
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, AtomicPtr, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -82,7 +85,7 @@ pub fn capture(on_event: impl FnMut(Captured) -> bool + 'static) -> AppResult<()
             unsafe { CGEventTapEnable(TAP.load(Ordering::Relaxed), true) };
             return CallbackResult::Keep;
         }
-        if ev.get_integer_value_field(EventField::EVENT_SOURCE_USER_DATA) == OURS {
+        if ev.get_integer_value_field(EventField::EVENT_SOURCE_USER_DATA) == OURS || caps_echo(ty, ev) {
             return CallbackResult::Keep;
         }
         match translate(ty, ev) {
@@ -220,11 +223,29 @@ pub fn caps_lock() -> bool {
     unsafe { CGEventSourceFlagsState(CGEventSourceStateID::HIDSystemState as i32) & ALPHA_SHIFT != 0 }
 }
 
+/// The Caps Lock state `set_caps_lock` asked for, and when.
+static CAPS_SET: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
+
+/// The Caps Lock change our own `set_caps_lock` made, coming back through the tap: taken as a
+/// key press while on a puppet it would toggle again, and again.
+// shortcut: matched by state within 300 ms, untested whether macOS sends it at all; tag the
+// IOKit call's event if a fast double tap on a puppet ever gets lost.
+fn caps_echo(ty: CGEventType, ev: &CGEvent) -> bool {
+    if !matches!(ty, CGEventType::FlagsChanged)
+        || keymap::from_mac(ev.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) as u16) != Some(CAPS_LOCK)
+    {
+        return false;
+    }
+    let on = ev.get_flags().bits() & ALPHA_SHIFT != 0;
+    CAPS_SET.lock().unwrap().take().is_some_and(|(want, at)| want == on && at.elapsed() < Duration::from_millis(300))
+}
+
 /// Through IOHIDSystem, like ShareMouse: posting a Caps Lock key event does not toggle it.
 pub fn set_caps_lock(on: bool) {
     if caps_lock() == on {
         return;
     }
+    *CAPS_SET.lock().unwrap() = Some((on, Instant::now()));
     // SAFETY: IOKit calls with handles we open and release here; the matching dictionary is
     // consumed by IOServiceGetMatchingService.
     unsafe {
