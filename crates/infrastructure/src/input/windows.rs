@@ -4,7 +4,7 @@
 //! pixels; `Display.bounds` are those divided by the monitor's scale.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     mem::{size_of, zeroed},
     ptr::{null, null_mut},
     sync::{
@@ -72,10 +72,14 @@ pub fn prepare() {
 struct Hook {
     on_event: Box<dyn FnMut(Captured) -> bool>,
     caps_down: bool,
+    /// The Caps Lock press went through to Windows, so its release must too.
+    caps_native: bool,
 }
 
 thread_local! {
     static HOOK: RefCell<Option<Hook>> = const { RefCell::new(None) };
+    /// Some while the hook handles a Caps Lock press; true once `set_caps_lock` asked to toggle.
+    static CAPS_PRESS: Cell<Option<bool>> = const { Cell::new(None) };
 }
 static GRABBED: AtomicBool = AtomicBool::new(false);
 /// Where the cursor is parked while grabbed, and the last local position (physical).
@@ -83,7 +87,7 @@ static PARK: (AtomicI32, AtomicI32) = (AtomicI32::new(0), AtomicI32::new(0));
 static LAST: (AtomicI32, AtomicI32) = (AtomicI32::new(0), AtomicI32::new(0));
 
 pub fn capture(on_event: impl FnMut(Captured) -> bool + 'static) -> AppResult<()> {
-    HOOK.set(Some(Hook { on_event: Box::new(on_event), caps_down: false }));
+    HOOK.set(Some(Hook { on_event: Box::new(on_event), caps_down: false, caps_native: false }));
     // SAFETY: hooks are installed and removed on this thread, which pumps their messages.
     unsafe {
         let mut p = POINT { x: 0, y: 0 };
@@ -188,8 +192,18 @@ unsafe extern "system" fn keyboard_proc(code: i32, w: WPARAM, l: LPARAM) -> LRES
                 if repeat {
                     return GRABBED.load(SeqCst);
                 }
+                if !pressed && std::mem::take(&mut h.caps_native) {
+                    (h.on_event)(Captured::Input(InputEvent::Key { usage, pressed }));
+                    return false;
+                }
+                CAPS_PRESS.set(pressed.then_some(false));
             }
-            (h.on_event)(Captured::Input(InputEvent::Key { usage, pressed }))
+            let swallow = (h.on_event)(Captured::Input(InputEvent::Key { usage, pressed }));
+            if CAPS_PRESS.take() == Some(true) {
+                h.caps_native = true;
+                return false;
+            }
+            swallow
         })
     });
     if swallow { 1 } else { unsafe { CallNextHookEx(null_mut(), code, w, l) } }
@@ -280,6 +294,12 @@ pub fn caps_lock() -> bool {
 }
 
 pub fn set_caps_lock(on: bool) {
+    // On the Caps Lock press itself (on a puppet, spec 15): a key injected from inside the hook
+    // does not toggle it, so the real one goes through and Windows sets the state and LED.
+    if CAPS_PRESS.get().is_some() {
+        CAPS_PRESS.set(Some(caps_lock() != on));
+        return;
+    }
     if caps_lock() != on {
         key(0x3A, true);
         key(0x3A, false);
