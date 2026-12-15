@@ -478,10 +478,22 @@ impl Default for ModifierMap {
     }
 }
 
+impl NetworkSettings {
+    /// Below 1024 needs root on macOS/Linux; one port for both would clash UDP and TCP checks.
+    pub fn validate(&self) -> Result<(), DomainError> {
+        if self.discovery_port >= 1024 && self.session_port >= 1024 && self.discovery_port != self.session_port {
+            Ok(())
+        } else {
+            Err(DomainError::NetworkPorts)
+        }
+    }
+}
+
 impl Default for NetworkSettings {
     fn default() -> Self {
-        // Not ShareMouse's 1046/6555, so both apps can run side by side.
-        Self { interface: None, discovery_port: 47820, session_port: 47821, password: String::new() }
+        // Not ShareMouse's 1046/6555, so both apps can run side by side. Below 32768 to stay out
+        // of the Linux ephemeral range, which WSL2 mirrored networking reserves on Windows (10013).
+        Self { interface: None, discovery_port: 28720, session_port: 28721, password: String::new() }
     }
 }
 
@@ -520,6 +532,13 @@ mod tests {
         let ok = |mb| ClientSettings { file_transfer_limit_mb: mb, ..Default::default() }.validate().is_ok();
         assert!(ok(1) && ok(MAX_FILE_TRANSFER_MB));
         assert!(!ok(0) && !ok(MAX_FILE_TRANSFER_MB + 1));
+    }
+
+    #[test]
+    fn network_ports_validation() {
+        let ok = |d, s| NetworkSettings { discovery_port: d, session_port: s, ..Default::default() }.validate().is_ok();
+        assert!(NetworkSettings::default().validate().is_ok() && ok(1024, 65535));
+        assert!(!ok(1023, 28721) && !ok(28720, 80) && !ok(28720, 28720));
     }
 
     #[test]

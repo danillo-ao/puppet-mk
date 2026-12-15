@@ -50,4 +50,6 @@ pub enum DomainError {
     PanicKey,
     #[error("the panic key must be pressed between 1 and {0} times")]
     PanicCount(u8),
+    #[error("ports must be between 1024 and 65535 and differ from each other")]
+    NetworkPorts,
 }
