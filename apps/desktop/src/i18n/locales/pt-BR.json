@@ -57,7 +57,19 @@
       "passwordOff": "Desligada: as sessões não são criptografadas e um puppet só obedece ao master que ouve nesta rede. Defina a mesma senha em todos os computadores para criptografá-las.",
       "passwordOn": "Ligada: as sessões são criptografadas. Todos os computadores precisam desta mesma senha.",
       "passwordSave": "Salvar",
-      "passwordSaved": "Senha da rede salva. O serviço reinicia para aplicá-la."
+      "passwordSaved": "Senha da rede salva. O serviço reinicia para aplicá-la.",
+      "discoveryPort": "Porta de descoberta (UDP)",
+      "discoveryPortHint": "Por onde os clientes se encontram na rede.",
+      "sessionPort": "Porta de sessão (TCP)",
+      "sessionPortHint": "Por onde o master envia teclado e mouse para os puppets.",
+      "portsEdit": "Editar portas",
+      "portsWarning": "Só mude as portas se as atuais estiverem bloqueadas.",
+      "portsStepAll": "Use as mesmas duas portas em todos os computadores. Clientes com portas diferentes não se encontram.",
+      "portsStepRange": "Escolha portas entre 1024 e 32767, fora da faixa que o Windows e o WSL reservam (acima de 32767).",
+      "portsStepRestart": "Ao salvar, o serviço reinicia. Libere as portas no firewall, se você usa um.",
+      "portsInvalid": "Use duas portas diferentes entre 1024 e 65535.",
+      "portsCancel": "Cancelar",
+      "portsSaved": "Portas salvas. O serviço reinicia para aplicá-las. Mude também nos outros computadores."
     },
     "settings": {
       "title": "Configurações",

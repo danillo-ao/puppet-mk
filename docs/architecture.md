@@ -58,8 +58,8 @@ Mach-O imports and strings of the arm64 slice. (Hopper decompilation was not ava
 | Keyboard layout | TIS input sources (`SyncKbdLayout`) | later |
 | Modifiers | `CustomKeyMap`, `SendFlagsAsKeyEvent` | `ModifierMap`; keys travel as USB HID usages |
 | First launch | `FirstStart`/`ShowFirstStart` flags; no roles (any machine can control) | `Settings.initialized`; first-run mode picker, master disabled when the LAN already has one |
-| Discovery | UDP 1046 broadcast, `AllowBroadcast`, `getifaddrs` | UDP beacon, default port 47820 |
-| Data | TCP 6555, AES with a password-derived key when `DoEncrypt` (off by default) | TCP on 47821; `NetworkSettings.password` encrypts and authenticates; without it a puppet only accepts the master heard on the LAN at that address |
+| Discovery | UDP 1046 broadcast, `AllowBroadcast`, `getifaddrs` | UDP beacon, default port 28720 |
+| Data | TCP 6555, AES with a password-derived key when `DoEncrypt` (off by default) | TCP on 28721; `NetworkSettings.password` encrypts and authenticates; without it a puppet only accepts the master heard on the LAN at that address |
 | Interface filter | `adaptersCombo` → `adapterIp`; UDP server bound to the chosen adapter | `NetworkSettings.interface` (name, survives DHCP changes); subnet broadcast per allowed interface, beacons from other subnets dropped (spec 2) |
 | Lock screen | LaunchAgent with `LimitLoadToSessionType=LoginWindow` running `ShareMouse -agent YES` + an Authorization plugin | daemon installed as LoginWindow agent (macOS), service (Windows), systemd (Linux) |
 | Layout | monitors keyed by vendor/model/serial; "sublayouts" per monitor configuration; `AutoFixLayout` | `DisplayId`, `Layout`, `Profile` |

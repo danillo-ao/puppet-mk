@@ -121,6 +121,16 @@ pub fn set_network_password(repo: &dyn SettingsRepository, password: String) -> 
     Ok(settings)
 }
 
+/// Per machine but must match on every client. The daemon restarts on any network change.
+pub fn set_network_ports(repo: &dyn SettingsRepository, discovery_port: u16, session_port: u16) -> AppResult<Settings> {
+    let mut settings = repo.load()?;
+    settings.network.discovery_port = discovery_port;
+    settings.network.session_port = session_port;
+    settings.network.validate()?;
+    repo.save(&settings)?;
+    Ok(settings)
+}
+
 /// Save how this machine behaves when controlled (spec 3). `macos` is stored on every OS
 /// so the file round-trips; only macOS reads it.
 pub fn set_client_settings(
@@ -219,7 +229,7 @@ mod tests {
 
         let fake = FakeDiscovery::default();
         restart_puppet(&repo, &fake, &ClientId("p".into())).unwrap();
-        assert_eq!(*fake.sent.lock().unwrap(), vec![(Signal::Restart, ([10, 0, 0, 5], 47820).into())]);
+        assert_eq!(*fake.sent.lock().unwrap(), vec![(Signal::Restart, ([10, 0, 0, 5], 28720).into())]);
 
         assert!(remove_puppet(&repo, &ClientId("p".into())).unwrap().puppets.is_empty());
         assert!(restart_puppet(&repo, &fake, &ClientId("p".into())).is_err());

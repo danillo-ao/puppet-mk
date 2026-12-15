@@ -83,6 +83,11 @@ fn set_network_password(password: String) -> CmdResult<Settings> {
 }
 
 #[tauri::command]
+fn set_network_ports(discovery_port: u16, session_port: u16) -> CmdResult<Settings> {
+    use_cases::set_network_ports(&repo()?, discovery_port, session_port).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn set_client_settings(behavior: ClientSettings, macos: MacosSettings) -> CmdResult<Settings> {
     use_cases::set_client_settings(&repo()?, behavior, macos).map_err(|e| e.to_string())
 }
@@ -292,6 +297,7 @@ pub fn run() {
             list_network_interfaces,
             set_network_interface,
             set_network_password,
+            set_network_ports,
             set_client_settings,
             add_puppet,
             add_puppet_by_address,

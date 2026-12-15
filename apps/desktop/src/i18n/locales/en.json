@@ -57,7 +57,19 @@
       "passwordOff": "Off: sessions are not encrypted and a puppet only obeys the master it hears on this LAN. Set the same password on every computer to encrypt them.",
       "passwordOn": "On: sessions are encrypted. Every computer needs this same password.",
       "passwordSave": "Save",
-      "passwordSaved": "Network password saved. The service restarts to apply it."
+      "passwordSaved": "Network password saved. The service restarts to apply it.",
+      "discoveryPort": "Discovery port (UDP)",
+      "discoveryPortHint": "Where clients find each other on the network.",
+      "sessionPort": "Session port (TCP)",
+      "sessionPortHint": "Where the master sends keyboard and mouse to the puppets.",
+      "portsEdit": "Edit ports",
+      "portsWarning": "Only change the ports if the current ones are blocked.",
+      "portsStepAll": "Use the same two ports on every computer. Clients on different ports can't find each other.",
+      "portsStepRange": "Pick ports between 1024 and 32767, outside the range Windows and WSL reserve (above 32767).",
+      "portsStepRestart": "Saving restarts the service. Allow the ports in your firewall, if you use one.",
+      "portsInvalid": "Use two different ports between 1024 and 65535.",
+      "portsCancel": "Cancel",
+      "portsSaved": "Ports saved. The service restarts to apply them. Change them on the other computers too."
     },
     "settings": {
       "title": "Settings",
