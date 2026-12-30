@@ -17,7 +17,7 @@ Implements `specs/features/0.architecture.md`. Decisions were settled in a grill
 | Sessions | TCP (Nagle off), length-prefixed JSON; optional network password → PBKDF2 keys + ChaCha20-Poly1305 per frame | Same model as ShareMouse (TCP, encryption off by default); no QUIC/TLS stack needed on a LAN |
 | Input | macOS CGEventTap + CGEventPost; Windows low-level hooks + SendInput (scancodes); Linux evdev capture (devices grabbed while on a puppet) + uinput keyboard and absolute pointer; X11/XWayland for monitors (RandR), cursor and foreground window | Keys travel as HID usages (`input/keymap.rs`); evdev/uinput sit below X11 and Wayland, so the lock screen works |
 | Settings | TOML per client; the master is authoritative and pushes versioned snapshots | CLAUDE.md: settings must sync across clients |
-| macOS signing | Stable self-signed identity (`make cert`) | TCC keys Accessibility permission on the signing identity, so it survives updates |
+| macOS signing | Developer ID (`SIGN_IDENTITY`); `make release` notarizes the `.dmg` (`PUPPETMK_NOTARY_PROFILE`) | TCC keys Accessibility permission on the signing identity, so it survives updates; notarization lets Gatekeeper open it without **Open Anyway** |
 | Packaging | Tauri bundler: `.app`/`.dmg`, NSIS `.exe`, `.deb` | The `.deb` ships a udev rule (`src-tauri/linux/`) giving the logged-in user the input devices; built on the Mac in Docker (`make build-linux`). No AppImage: it cannot install the rule, and its mount path breaks the login item |
 
 ## Layout (Clean Architecture + DDD)

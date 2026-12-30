@@ -115,8 +115,7 @@ Puppet MK keeps running in the background after you close the window. Its icon i
 ### macOS
 
 1. Open the `.dmg` and drag **Puppet MK** to **Applications**.
-2. The first time you open it, macOS may say it can't verify the developer. Go to **System Settings → Privacy & Security** and click **Open Anyway**.
-3. Grant the permissions Puppet MK asks for in **System Settings → Privacy & Security**:
+2. Grant the permissions Puppet MK asks for in **System Settings → Privacy & Security**:
    - **Accessibility**: needed to move the cursor, click and type on this Mac.
    - **Input Monitoring**: needed on the master to read the keyboard and mouse.
 

@@ -115,8 +115,7 @@ O Puppet MK continua rodando em segundo plano depois que você fecha a janela. O
 ### macOS
 
 1. Abra o `.dmg` e arraste o **Puppet MK** para **Aplicativos**.
-2. Na primeira abertura, o macOS pode dizer que não consegue verificar o desenvolvedor. Vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
-3. Conceda as permissões que o Puppet MK pedir em **Ajustes do Sistema → Privacidade e Segurança**:
+2. Conceda as permissões que o Puppet MK pedir em **Ajustes do Sistema → Privacidade e Segurança**:
    - **Acessibilidade**: necessária para mover o cursor, clicar e digitar neste Mac.
    - **Monitoramento de Entrada**: necessária no mestre para ler o teclado e o mouse.
 

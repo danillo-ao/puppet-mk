@@ -8,16 +8,18 @@
 #   make test              Rust tests + frontend type-check/build
 #   make build             bundle for the current OS
 #   make build-linux       (macOS) bundle the Linux .deb in Docker
-#   make cert              (macOS, once) create the stable self-signed signing identity
+#   make notarize VERSION=X.Y.Z  (macOS) notarize and staple the built .dmg (`release` does it)
 #   make updater-key       (once) create the key that signs updates
 #   make release X.Y.Z     tag, build and publish to $(REPO) (on macOS: macOS and Linux)
+#
+# macOS builds read these from the environment:
+#   SIGN_IDENTITY            Developer ID Application certificate name
+#   PUPPETMK_NOTARY_PROFILE  keychain profile made by `xcrun notarytool store-credentials` (release)
 
 SHELL        := bash
 .SHELLFLAGS  := -euo pipefail -c
 REPO         := danillo-ao/puppet-mk
 DESKTOP      := apps/desktop
-SIGNING_ID   ?= Puppet MK Self-Signed
-SIGNING_DIR  := $(HOME)/.puppet-mk-signing
 UPDATER_KEY  ?= $(HOME)/.tauri/puppet-mk-updater.key
 # Key content, not path: on Windows the Git Bash path means nothing to the native Tauri CLI.
 SIGN_UPDATES  = TAURI_SIGNING_PRIVATE_KEY="$$(cat "$(UPDATER_KEY)")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
@@ -70,7 +72,7 @@ ifeq (release,$(firstword $(MAKECMDGOALS)))
   endif
 endif
 
-.PHONY: install dev stop clean test sidecar build build-linux cert updater-key release publish
+.PHONY: install dev stop clean test sidecar build build-linux check-signing notarize updater-key release publish
 
 # Frozen when the lockfile exists; after `make clean` this resolves a new one.
 install:
@@ -109,9 +111,8 @@ build: install sidecar
 	@[ -f "$(UPDATER_KEY)" ] || \
 	  { echo "Updater key $(UPDATER_KEY) not found. Run 'make updater-key' once, or copy it from the other build machine." >&2; exit 1; }
 ifeq ($(PLATFORM),macos)
-	@security find-identity -v -p codesigning | grep -q "$(SIGNING_ID)" || \
-	  { echo "Signing identity '$(SIGNING_ID)' not found. Run 'make cert' once." >&2; exit 1; }
-	$(SIGN_UPDATES) APPLE_SIGNING_IDENTITY="$(SIGNING_ID)" pnpm --dir $(DESKTOP) tauri build --bundles $(BUNDLES) \
+	@$(MAKE) --no-print-directory check-signing
+	$(SIGN_UPDATES) APPLE_SIGNING_IDENTITY="$(SIGN_IDENTITY)" pnpm --dir $(DESKTOP) tauri build --bundles $(BUNDLES) \
 	  $(if $(VERSION_OVERRIDE),--config '{"version":"$(VERSION_OVERRIDE)"}')
 else
 	$(SIGN_UPDATES) pnpm --dir $(DESKTOP) tauri build --bundles $(BUNDLES) \
@@ -131,20 +132,16 @@ build-linux:
 	  -v "$(UPDATER_KEY):/updater.key:ro" \
 	  $(LINUX_IMAGE) make build UPDATER_KEY=/updater.key $(if $(VERSION_OVERRIDE),VERSION_OVERRIDE=$(VERSION_OVERRIDE))
 
-# macOS ties Accessibility permission to the signing identity. Every build must use the same
-# one, so create it once and back up $(SIGNING_DIR)/identity.p12 (needed on a new Mac).
-cert:
-	@[ "$(PLATFORM)" = macos ] || { echo "cert is macOS only" >&2; exit 1; }
-	@if security find-identity -v -p codesigning | grep -q "$(SIGNING_ID)"; then \
-	  echo "'$(SIGNING_ID)' already in the keychain."; exit 0; fi; \
-	mkdir -p "$(SIGNING_DIR)" && chmod 700 "$(SIGNING_DIR)" && cd "$(SIGNING_DIR)" && \
-	/usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=$(SIGNING_ID)" \
-	  -keyout key.pem -out cert.pem \
-	  -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning" && \
-	/usr/bin/openssl pkcs12 -export -inkey key.pem -in cert.pem -out identity.p12 -passout pass:puppet-mk && \
-	security import identity.p12 -k "$$HOME/Library/Keychains/login.keychain-db" -P puppet-mk -T /usr/bin/codesign && \
-	security add-trusted-cert -p codeSign -k "$$HOME/Library/Keychains/login.keychain-db" cert.pem && \
-	rm key.pem && echo "Created '$(SIGNING_ID)'. Back up $(SIGNING_DIR)/identity.p12 (password: puppet-mk)."
+# macOS ties Accessibility permission to the signing identity: every build must use the same one.
+check-signing:
+	@[ -n "$(SIGN_IDENTITY)" ] || { echo "SIGN_IDENTITY is not set (the 'Developer ID Application: ...' certificate name)." >&2; exit 1; }
+	@security find-identity -v -p codesigning | grep -qF "$(SIGN_IDENTITY)" || \
+	  { echo "Signing identity '$(SIGN_IDENTITY)' not found in the keychain." >&2; exit 1; }
+
+# The ticket Apple issues for the .dmg also covers the app inside it.
+notarize:
+	xcrun notarytool submit $(ARTIFACTS) --keychain-profile "$(PUPPETMK_NOTARY_PROFILE)" --wait
+	xcrun stapler staple $(ARTIFACTS)
 
 # Installed copies only accept updates signed with this key (its public half is
 # plugins.updater.pubkey in tauri.conf.json). Back it up and copy it to every build machine:
@@ -158,6 +155,11 @@ updater-key: install
 # CLAUDE.md §5.1. Re-running for an existing version skips tagging and re-uploads (--clobber).
 release:
 	@[[ "$(VERSION)" =~ ^[0-9]+\.[0-9]+\.[0-9]+$$ ]] || { echo "usage: make release X.Y.Z" >&2; exit 1; }
+ifeq ($(PLATFORM),macos)
+	@$(MAKE) --no-print-directory check-signing
+	@xcrun notarytool history --keychain-profile "$(PUPPETMK_NOTARY_PROFILE)" >/dev/null || \
+	  { echo "PUPPETMK_NOTARY_PROFILE='$(PUPPETMK_NOTARY_PROFILE)' does not work with notarytool." >&2; exit 1; }
+endif
 	@if git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null; then \
 	  echo "Tag v$(VERSION) exists, skipping."; \
 	else \
@@ -167,6 +169,9 @@ release:
 	  gh release create "v$(VERSION)" -R $(REPO) --verify-tag --title "Puppet MK v$(VERSION)" \
 	    --notes "Puppet MK v$(VERSION)"
 	$(MAKE) build VERSION_OVERRIDE=$(VERSION)
+ifeq ($(PLATFORM),macos)
+	$(MAKE) notarize VERSION=$(VERSION)
+endif
 	$(MAKE) publish VERSION=$(VERSION)
 ifeq ($(PLATFORM),macos)
 	$(MAKE) build-linux VERSION_OVERRIDE=$(VERSION)
