@@ -26,8 +26,7 @@ Use it do create the folder structures and project definitions
 
 ## 3.1 Repository definitions
 
-**repository:** `danillo-ao/puppet-mk`
-**release repository:** `danillo-ao/puppet-mk-releases`
+**repository:** `danillo-ao/puppet-mk` (public; it also holds the releases)
 
 ## 4. Builds
 
@@ -38,7 +37,7 @@ The build of the project will be runned at local machines. That means, the build
   
 ## 5. Releases
 
-The releases will also works locally, and publish at the `release repository`.
+The releases will also works locally, and publish at the GitHub releases of the `repository`.
 to create the build and releases, we must use `make file` and `gh` cli.
 
 ## 5.1 Release worflow
@@ -49,8 +48,8 @@ Each release command must work following these steps:
 - verify if the tag `vX.Y.Z` already exists
 - if the tag doesn't exists, create it locally and push to remote
 - if the tag already exists, ignore it
-- sync the version tag at the `release repository`
-- build the release, and push it to the `release repository` using `gh` 
+- create the GitHub release for that tag
+- build the release, and push it to that GitHub release using `gh` 
 
 ## 6. Quality
 
