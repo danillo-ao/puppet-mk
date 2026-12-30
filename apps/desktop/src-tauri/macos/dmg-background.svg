@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="840" viewBox="0 0 660 420">
+  <!-- Source of dmg-background.png: the window is a keyboard and the Finder icons are its two big keycaps.
+       The middle column is the "jump to the next screen" shortcut of the readme: control, right arrow, option.
+       The red and aluminium keys are light enough for the black icon names Finder draws over a picture.
+       After editing: sips -s format png -s dpiWidth 144 -s dpiHeight 144 dmg-background.svg -o dmg-background.png -->
+  <defs>
+    <linearGradient id="darkface" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2d31"/><stop offset="1" stop-color="#1f2124"/></linearGradient>
+    <linearGradient id="redface" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f23847"/><stop offset="1" stop-color="#dc3341"/></linearGradient>
+    <linearGradient id="blueface" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fa3d9"/><stop offset="1" stop-color="#4592c4"/></linearGradient>
+    <linearGradient id="aluface" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eceef1"/><stop offset="1" stop-color="#d5d8dc"/></linearGradient>
+  </defs>
+  <rect width="660" height="420" fill="#141517"/>
+  <g transform="translate(-134 -130)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(-134 78)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(-134 286)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(74 -130)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(74 286)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(386 -130)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(386 286)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(594 -130)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(594 78)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(594 286)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(282 18)">
+    <rect y="3" width="96" height="96" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="96" height="96" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="86" height="82" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="85" height="81" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+    <path transform="translate(48 44)" d="M-10 5 0 -5 10 5" fill="none" stroke="#a7abb2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(282 226)">
+    <rect y="3" width="96" height="96" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="96" height="96" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="86" height="82" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="85" height="81" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+    <path transform="translate(48 44)" d="M-12 -8H-5L5 8H12M4 -8H12" fill="none" stroke="#a7abb2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(282 330)">
+    <rect y="3" width="96" height="96" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="96" height="96" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="86" height="82" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="85" height="81" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(282 -86)">
+    <rect y="3" width="96" height="96" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="96" height="96" rx="14" fill="#0f1011"/>
+    <rect x="5" y="3" width="86" height="82" rx="11" fill="url(#darkface)"/>
+    <rect x="5.5" y="3.5" width="85" height="81" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(282 122)">
+    <rect y="3" width="96" height="96" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="96" height="96" rx="14" fill="#2b5a78"/>
+    <rect x="5" y="3" width="86" height="82" rx="11" fill="url(#blueface)"/>
+    <rect x="5.5" y="3.5" width="85" height="81" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+    <path transform="translate(48 44)" d="M-16 0H16M5 -11 16 0 5 11" fill="none" stroke="#141517" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(74 78)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#9c222d"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#redface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.12"/>
+  </g>
+  <g transform="translate(386 78)">
+    <rect y="3" width="200" height="200" rx="14" fill="#000" opacity="0.35"/>
+    <rect width="200" height="200" rx="14" fill="#9a9fa6"/>
+    <rect x="5" y="3" width="190" height="186" rx="11" fill="url(#aluface)"/>
+    <rect x="5.5" y="3.5" width="189" height="185" rx="10.5" fill="none" stroke="#fff" stroke-opacity="0.35"/>
+  </g>
+</svg>
