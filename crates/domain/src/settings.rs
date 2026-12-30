@@ -14,6 +14,9 @@ pub struct Settings {
     pub client: Client,
     /// `false` until the user picks a mode on first launch (spec 1).
     pub initialized: bool,
+    /// The app opens with its window minimized. Per machine, so not in `GeneralSettings`, which
+    /// every client shares.
+    pub start_minimized: bool,
     /// Version of the master-pushed snapshot this client last applied. The master is
     /// authoritative; puppets only accept a higher version.
     pub sync_version: u64,
@@ -425,6 +428,7 @@ impl Default for Settings {
                 displays: Vec::new(),
             },
             initialized: false,
+            start_minimized: false,
             sync_version: 0,
             behavior: ClientSettings::default(),
             macos: MacosSettings::default(),

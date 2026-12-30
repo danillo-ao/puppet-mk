@@ -54,6 +54,7 @@ export const backend = {
   setGeneralSettings: (general: GeneralSettings) => invoke<Settings>("set_general_settings", { general }),
   getSystemStatus: () => invoke<SystemStatus>("get_system_status"),
   setLaunchAtLogin: (on: boolean) => invoke<SystemStatus>("set_launch_at_login", { on }),
+  setStartMinimized: (on: boolean) => invoke<Settings>("set_start_minimized", { on }),
   // macOS: waits for the administrator password dialog.
   setRunOnLockScreen: (on: boolean) => invoke<SystemStatus>("set_run_on_lock_screen", { on }),
   // Windows: waits for the UAC prompt.

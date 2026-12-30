@@ -138,6 +138,8 @@ export const MAX_FILE_TRANSFER_MB = 200;
 export interface Settings {
   client: Client;
   initialized: boolean;
+  /** This machine only, never synced. */
+  start_minimized: boolean;
   /** password: same on every client; empty = plaintext sessions. */
   network: { interface: string | null; password: string; discovery_port: number; session_port: number };
   behavior: ClientSettings;

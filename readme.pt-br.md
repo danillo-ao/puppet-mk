@@ -96,6 +96,7 @@ Arraste as telas para reproduzir a sua mesa; elas se encaixam na borda mais pró
 ### Configurações
 
 - **Iniciar com o computador**: o serviço começa ao fazer login, sem abrir a janela.
+- **Iniciar minimizado**: o app abre no Dock ou na barra de tarefas, sem mostrar a janela. Vale só para este computador.
 - **Funcionar na tela de bloqueio**: o mestre pode digitar a sua senha na tela de bloqueio e de login (no macOS, pede a senha de administrador; no Linux, fica sempre ligado; ainda não disponível no Windows).
 - **Impedir a troca**: mantém o cursor no computador atual nos cantos da tela, em apps em tela cheia, em janelas maximizadas ou **enquanto um botão do mouse está pressionado**, para que um arraste nunca pule para outro computador sem querer.
 - **Atalhos de teclado**: ir para a próxima tela ou pausar o compartilhamento.

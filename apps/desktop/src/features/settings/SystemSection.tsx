@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Panel } from "@/components/layout/PageHeader";
 import { SettingRow, checkbox } from "@/components/layout/SettingRow";
 import { Button } from "@/components/ui/button";
-import type { Os, SystemStatus } from "@/domain/settings";
+import type { Settings, SystemStatus } from "@/domain/settings";
 import { backend } from "@/infrastructure/backend";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +13,13 @@ import { cn } from "@/lib/utils";
  * administrator windows keep working (spec 11), and (macOS) the privacy permissions. All read from the OS, so it re-reads when the window regains focus: the user
  * flips permissions in System Settings and comes back.
  */
-export function SystemSection({ os }: { os: Os }) {
+export function SystemSection({
+  settings,
+  onSettingsChange,
+}: {
+  settings: Settings;
+  onSettingsChange: (s: Settings) => void;
+}) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [pending, setPending] = useState(false);
@@ -26,10 +32,11 @@ export function SystemSection({ os }: { os: Os }) {
     return () => window.removeEventListener("focus", read);
   }, [read]);
 
-  const run = (p: Promise<SystemStatus>) => {
+  const save = <T,>(p: Promise<T>, apply: (result: T) => void) => {
     setPending(true);
-    p.then(setStatus, fail).finally(() => setPending(false));
+    p.then(apply, fail).finally(() => setPending(false));
   };
+  const run = (p: Promise<SystemStatus>) => save(p, setStatus);
 
   const lock = status?.lock_screen;
   return (
@@ -43,6 +50,16 @@ export function SystemSection({ os }: { os: Os }) {
             role="switch"
             checked={status?.launch_at_login ?? false}
             onChange={(e) => run(backend.setLaunchAtLogin(e.target.checked))}
+            className={checkbox}
+          />
+        </SettingRow>
+        <SettingRow htmlFor="sys-minimized" label={t("general.startMinimized")} hint={t("general.startMinimizedHint")}>
+          <input
+            id="sys-minimized"
+            type="checkbox"
+            role="switch"
+            checked={settings.start_minimized}
+            onChange={(e) => save(backend.setStartMinimized(e.target.checked), onSettingsChange)}
             className={checkbox}
           />
         </SettingRow>
@@ -81,7 +98,7 @@ export function SystemSection({ os }: { os: Os }) {
         </Panel>
       </fieldset>
 
-      {os === "macos" && status && status.permissions.length > 0 && (
+      {settings.client.os === "macos" && status && status.permissions.length > 0 && (
         <Panel title={t("general.permissions")}>
           {status.permissions.map(({ kind, granted }) => (
             <SettingRow key={kind} label={t(`general.permission.${kind}`)} hint={t(`general.permission.${kind}Hint`)}>

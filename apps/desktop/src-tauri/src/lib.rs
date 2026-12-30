@@ -227,6 +227,14 @@ fn set_launch_at_login(on: bool) -> CmdResult<SystemStatus> {
     Ok(system::status())
 }
 
+#[tauri::command]
+fn set_start_minimized(on: bool) -> CmdResult<Settings> {
+    edit(|s| {
+        s.start_minimized = on;
+        Ok(())
+    })
+}
+
 /// Blocks on the macOS administrator password dialog, so it runs off the main thread.
 #[tauri::command]
 async fn set_run_on_lock_screen(on: bool) -> CmdResult<SystemStatus> {
@@ -282,7 +290,16 @@ pub fn run() {
         // Spec 6: the UI checks, downloads and installs through these; nothing app-specific in Rust.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .setup(|app| Ok(tray::setup(app.handle())?))
+        .setup(|app| {
+            tray::setup(app.handle())?;
+            // Minimized, not left closed: the page checks for updates and reports the tray language.
+            if get_settings().is_ok_and(|s| s.start_minimized)
+                && let Some(w) = tauri::Manager::get_webview_window(app, "main")
+            {
+                w.minimize()?;
+            }
+            Ok(())
+        })
         // Closing the window frees it and its web view; the tray and puppet-mkd keep running.
         .on_window_event(|_window, _event| {
             #[cfg(target_os = "macos")]
@@ -316,6 +333,7 @@ pub fn run() {
             set_general_settings,
             get_system_status,
             set_launch_at_login,
+            set_start_minimized,
             set_run_on_lock_screen,
             set_elevated,
             request_permission,

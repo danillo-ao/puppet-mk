@@ -217,6 +217,8 @@
     "startup": "Startup",
     "launchAtLogin": "Start with the computer",
     "launchAtLoginHint": "The Puppet MK service starts when you log in, so sharing works without opening this window.",
+    "startMinimized": "Start minimized",
+    "startMinimizedHint": "Puppet MK opens in the Dock or taskbar instead of showing this window. Applies to this computer only.",
     "lockScreen": "Work on the lock screen",
     "lockScreenHint": {
       "on": "The master can type your password on the lock and login screen. Asks for an administrator password to change.",

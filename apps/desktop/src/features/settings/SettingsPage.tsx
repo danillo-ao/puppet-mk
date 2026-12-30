@@ -89,7 +89,7 @@ export function SettingsPage({ settings, onModeChange, onSettingsChange }: Secti
       </Panel>
       {settings && (
         <>
-          <SystemSection os={settings.client.os} />
+          <SystemSection settings={settings} onSettingsChange={onSettingsChange} />
           <GeneralSettingsForm settings={settings} onSettingsChange={onSettingsChange} />
         </>
       )}

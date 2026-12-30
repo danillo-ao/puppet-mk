@@ -217,6 +217,8 @@
     "startup": "Inicialização",
     "launchAtLogin": "Iniciar com o computador",
     "launchAtLoginHint": "O serviço do Puppet MK inicia quando você faz login, então o compartilhamento funciona sem abrir esta janela.",
+    "startMinimized": "Iniciar minimizado",
+    "startMinimizedHint": "O Puppet MK abre no Dock ou na barra de tarefas, sem mostrar esta janela. Vale só para este computador.",
     "lockScreen": "Funcionar na tela de bloqueio",
     "lockScreenHint": {
       "on": "O master consegue digitar sua senha na tela de bloqueio e de login. Pede a senha de administrador para mudar.",

@@ -96,6 +96,7 @@ Drag screens to match your desk; they snap to the nearest edge. Screens with dif
 ### Settings
 
 - **Start with the computer**: the service runs at login, without opening the window.
+- **Start minimized**: the app opens in the Dock or taskbar instead of showing its window. Applies to this computer only.
 - **Work on the lock screen**: the master can type your password on the lock and login screen (on macOS it asks for an administrator password; on Linux it is always on; not available on Windows yet).
 - **Prevent switching**: keep the cursor on the current computer in screen corners, full-screen apps, maximized windows, or **while a mouse button is held**, so a drag never jumps to another computer by accident.
 - **Keyboard shortcuts**: jump to the next screen, or pause sharing.
