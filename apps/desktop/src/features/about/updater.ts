@@ -29,7 +29,7 @@ export const useUpdateState = () =>
     () => state,
   );
 
-/** Asks the release repository for a newer version. Resolves to it, or null. */
+/** Asks GitHub Releases for a newer version. Resolves to it, or null. */
 export async function checkForUpdate(): Promise<Update | null> {
   if (state.status === "checking" || state.status === "installing") return pending;
   set({ status: "checking" });

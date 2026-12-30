@@ -10,12 +10,11 @@
 #   make build-linux       (macOS) bundle the Linux .deb in Docker
 #   make cert              (macOS, once) create the stable self-signed signing identity
 #   make updater-key       (once) create the key that signs updates
-#   make release X.Y.Z     tag, build and publish to $(RELEASE_REPO) (on macOS: macOS and Linux)
+#   make release X.Y.Z     tag, build and publish to $(REPO) (on macOS: macOS and Linux)
 
 SHELL        := bash
 .SHELLFLAGS  := -euo pipefail -c
 REPO         := danillo-ao/puppet-mk
-RELEASE_REPO := danillo-ao/puppet-mk-releases
 DESKTOP      := apps/desktop
 SIGNING_ID   ?= Puppet MK Self-Signed
 SIGNING_DIR  := $(HOME)/.puppet-mk-signing
@@ -164,14 +163,9 @@ release:
 	else \
 	  git tag -a "v$(VERSION)" -m "Puppet MK v$(VERSION)" && git push origin "v$(VERSION)"; \
 	fi
-	@if [ "$$(gh repo view $(RELEASE_REPO) --json isEmpty -q .isEmpty)" = true ]; then \
-	  echo "Seeding empty $(RELEASE_REPO) with a README so it can hold releases."; \
-	  gh api -X PUT "repos/$(RELEASE_REPO)/contents/README.md" -f message="chore: init releases" \
-	    -f content="$$(printf '# Puppet MK releases\n\nDownloads for [Puppet MK](https://github.com/$(REPO)).\n' | base64)" >/dev/null; \
-	fi
-	@gh release view "v$(VERSION)" -R $(RELEASE_REPO) >/dev/null 2>&1 || \
-	  gh release create "v$(VERSION)" -R $(RELEASE_REPO) --title "Puppet MK v$(VERSION)" \
-	    --notes "Puppet MK v$(VERSION). Source: https://github.com/$(REPO)/releases/tag/v$(VERSION)"
+	@gh release view "v$(VERSION)" -R $(REPO) >/dev/null 2>&1 || \
+	  gh release create "v$(VERSION)" -R $(REPO) --verify-tag --title "Puppet MK v$(VERSION)" \
+	    --notes "Puppet MK v$(VERSION)"
 	$(MAKE) build VERSION_OVERRIDE=$(VERSION)
 	$(MAKE) publish VERSION=$(VERSION)
 ifeq ($(PLATFORM),macos)
@@ -183,6 +177,6 @@ endif
 # releases/latest/download/latest.json; each OS merges its entry into it (spec 6).
 publish:
 	mkdir -p $(UPDATES_DIR)
-	gh release download "v$(VERSION)" -R $(RELEASE_REPO) -p latest.json -D $(UPDATES_DIR) --clobber 2>/dev/null || true
-	node scripts/updater-manifest.mjs $(VERSION) $(TRIPLE) $(RELEASE_REPO) $(UPDATES_DIR) $(UPDATE_BUNDLE)
-	gh release upload "v$(VERSION)" $(ARTIFACTS) $(UPDATES_DIR)/* -R $(RELEASE_REPO) --clobber
+	gh release download "v$(VERSION)" -R $(REPO) -p latest.json -D $(UPDATES_DIR) --clobber 2>/dev/null || true
+	node scripts/updater-manifest.mjs $(VERSION) $(TRIPLE) $(REPO) $(UPDATES_DIR) $(UPDATE_BUNDLE)
+	gh release upload "v$(VERSION)" $(ARTIFACTS) $(UPDATES_DIR)/* -R $(REPO) --clobber

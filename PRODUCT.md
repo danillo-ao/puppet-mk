@@ -35,7 +35,7 @@ Share one keyboard and mouse between computers on a LAN. The mouse crosses scree
 - Master and puppet must look visibly different.
 - Sections: Clients, Displays (layout + profiles, per-display ignore), Network (interface filter), Settings (startup, lock screen, shortcuts, prevent switch, panic key, updates), About (self-update).
 - Languages: English and Portuguese (pt-BR).
-- Releases are built locally and published to `danillo-ao/puppet-mk-releases`.
+- Releases are built locally and published to `danillo-ao/puppet-mk`.
 
 ## Brand Commitments
 
